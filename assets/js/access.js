@@ -97,7 +97,7 @@
   var site = doc.querySelector('.site'), header = doc.querySelector('[data-header]'), bar = doc.querySelector('.cookie-bar__card');
   var box = function (el) { return el.getBoundingClientRect(); };
   var PRESSED = 'a[href], button, input, select, textarea, summary, label';
-  var WORDS = PRESSED + ', h1, h2, h3, [data-contact-consent], .a-form__terms, .m-sample'; /* words that count at any size */
+  var WORDS = PRESSED + ', h1, h2, h3, [data-contact-consent], .a-form__terms, .m-sample, .dw__saletag'; /* words that count at any size */
 
   /* what should not be covered in the button's column between two heights, as [top, bottom, how much it matters]. 0: never.
      1, if nowhere is free: the blank end of a field or button at least four times as wide as this one, which can still be

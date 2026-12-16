@@ -8,7 +8,6 @@
   var root = doc.documentElement;
   var $ = function (sel, el) { return (el || doc).querySelector(sel); };
   var $$ = function (sel, el) { return Array.prototype.slice.call((el || doc).querySelectorAll(sel)); };
-  var day = function (el) { return +el.getAttribute('data-day'); };
 
   /* ---------------- the preview control: day by day or the whole week. The choice goes into the address, so the link
      can be shared, and stays for this visit. ---------------- */
@@ -35,35 +34,46 @@
   var D = window.hgDates;
   if (!D) return;
 
-  /* ---------------- the whole week: today for screen readers, the date of the next store-wide sale ---------------- */
+  /* ---------------- the whole week: its order, today and the dates were set before the first paint (hgWeek in <head>);
+     here the date of the next store-wide sale ---------------- */
   var lists = $$('[data-week-days]');
   var holder = $('[data-rule]');
   var rule = holder ? JSON.parse(holder.getAttribute('data-rule')) : [];
   var today = D.today();
-  var narrow = window.matchMedia('(max-width: 1023.98px)');
-  function paintWeek() {
-    var next = D.next(rule, today);
+  /* on a sale day the red card says it all: the line below the week names the one after it */
+  function paintSale() {
+    var next = D.next(rule, today), later = D.same(next, today);
+    if (later) next = D.next(rule, D.addDays(today, 1));
+    $$('[data-sale-k]').forEach(function (el) {
+      var title = el.getAttribute('data-sale-k');
+      el.textContent = (later ? 'Next ' + title.charAt(0).toLowerCase() + title.slice(1) : title) + ':';
+    });
     $$('[data-next-sale]').forEach(function (el) {
-      if (next) el.textContent = D.same(next, today) ? 'today' : D.label(next);
+      if (next) el.textContent = D.label(next);
       el.setAttribute('data-set', '');
     });
-    lists.forEach(function (list) {
-      /* side by side the week runs from Monday to Sunday; as rows it starts with today. CSS has put the rows in that
-         order already: this is the same order for the keyboard and for screen readers */
-      var first = narrow.matches ? today.weekday : 1;
-      var at = function (el) { return (day(el) - first + 7) % 7; };
-      var now = $$('.dw__day', list);
-      var had = list.contains(doc.activeElement) ? doc.activeElement : null;
-      if (now.some(function (el, i) { return at(el) !== i; })) {
-        now.sort(function (a, b) { return at(a) - at(b); }).forEach(function (el) { list.appendChild(el); });
-        if (had) had.focus({ preventScroll: true });
-      }
-      list.toggleAttribute('data-from-today', narrow.matches);
-      now.forEach(function (el) { if (day(el) === today.weekday) el.setAttribute('aria-current', 'date'); else el.removeAttribute('aria-current'); });
-    });
   }
-  paintWeek();
-  if (lists.length) { if (narrow.addEventListener) narrow.addEventListener('change', paintWeek); else narrow.addListener(paintWeek); }
+  /* on a new day the week moves on by one: whoever stands in it with the keyboard stays with that card, or with today's */
+  var moving = false;
+  function paintWeek() {
+    var had = doc.activeElement;
+    moving = true;
+    lists.forEach(function (list) {
+      var held = list.contains(had), lead = held && had.closest('.is-today');
+      window.hgWeek(list);
+      if (held) (lead ? list.querySelector('.is-today ' + (had.matches('.dw__shop') ? '.dw__shop' : '.dw__remind')) : had).focus({ preventScroll: true });
+    });
+    moving = false;
+    paintSale();
+  }
+  paintSale();
+  /* the row of the next six days is swiped where they do not fit: the keyboard brings a whole card into view */
+  lists.forEach(function (list) {
+    list.addEventListener('focusin', function (e) {
+      var card = e.target.closest('.dw__rest > [data-day]');
+      if (card && !moving && e.target.matches(':focus-visible')) card.scrollIntoView({ block: 'nearest', inline: 'start' });
+    });
+  });
 
   /* ---------------- midnight in Los Angeles: a page on show has the new day within a minute, a tab left open the moment
      the visitor comes back to it (one timer set for midnight would sleep when the computer does). Nothing runs while the
@@ -75,6 +85,7 @@
     var isSale = function (a) { return D.daysOf(rule, a.y, a.m).some(function (x) { return D.same(x, a); }); };
     var sale = [0, 1, 2, 3, 4, 5, 6].map(function (n) { return D.addDays(today, n); }).filter(isSale).map(function (a) { return a.weekday; });
     root.setAttribute('data-dow', today.weekday);
+    root.setAttribute('data-today', [today.y, today.m, today.d].join('-'));
     root.toggleAttribute('data-storewide', isSale(today));
     if (sale.length) root.setAttribute('data-sale-dow', sale.join(' ')); else root.removeAttribute('data-sale-dow');
     paintWeek();
