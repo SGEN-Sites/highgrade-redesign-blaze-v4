@@ -2,10 +2,15 @@
 // v4-check.mjs - acceptance checks for V4, the black and white build: some sections ("bands") turn white and alternate
 // with black ones.
 //   node tools/v4-check.mjs [--dir dist] [--only <groups>] [--base http://127.0.0.1:<port>] [--pages all|/,/shop/] [--widths 375,1440]
+//                           [--features-off | --feature-off <name,name>]
+// V4's switchable additions (src/content/features.json) change which sections, pages and storage names there are: both
+// states are written here, and the switches say which one counts (tools/features-on.mjs). A build made with --feature-off
+// is checked with the same --feature-off.
 // Static groups read the built files under --dir:
 //   unit       the tone map's function, and this tool's own reading of the sections, on small fixtures (needs no build)
 //   tones      every built page has its sections in the agreed order of black and white, all inside <main id="main">
-//   keys       version 4 keeps its cart and cookie choice under its own names
+//   keys       version 4 keeps everything under its own names, and the privacy policy lists exactly those, each under how
+//              long the browser holds it
 // Browser groups drive headless Chrome (tools/cdp.mjs) against --base, a server of the same build; they are left out
 // without --base, and asking for one without it exits 2 with the usage line:
 //   contrast   white sections: white ground, text at 4.5:1 (3:1 when large), fields and buttons with an edge at 3:1, a
@@ -14,21 +19,26 @@
 //   seams      art that reaches from a black section into a white one leaves its heavy shadow behind. It reads drop shadows
 //              (filter: drop-shadow), not box shadows. A planted picture and a planted .img-slot that straddle a seam must be
 //              reported with their reach and shade, else exit 2
-//   chrome     header, menus, 21+ gate and cookie bar stay black over white; the menu's side panels are white and readable.
+//   chrome     header, menus, 21+ gate and cookie bar stay black over white; the menu's side panels are white and readable;
+//              so are the bars, the Careers link and the panels that V4's additions put around the sections.
 //              The planted contrast control runs first on / too, and the phone menu must have texts to read
 //   returning  a visitor who comes from version 2 gets version 4's cookie bar and an empty cart
 // --pages (default: one page of every type) and --widths (default 375,768,1024,1200,1440) filter every browser group.
 // Expected values are the agreed ones, written here, never read back from src/lib/tones.mjs. One line per check, its
 // findings under it; "note" lines are for the eye and count for nothing. Exit 1 when a check fails or a crash
-// outside a page visit stops the run (a FAIL line says which), 2 on bad usage or a failed control.
+// outside a page visit stops the run (a FAIL line says which), 2 on bad usage, a failed control or a --base that serves
+// another build than the one in --dir.
 import fs from 'node:fs';
 import path from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch, sleep } from './cdp.mjs';
+import { FEATURES, featuresOn } from './features-on.mjs';
+import { notSame } from './same-build.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
+const on = featuresOn(argv);
 const arg = (n, d = '') => { const i = argv.indexOf('--' + n); return i === -1 ? d : String(argv[i + 1] || ''); };
 const DIR = path.resolve(ROOT, arg('dir', 'dist'));
 const BASE = arg('base').replace(/\/$/, '');
@@ -36,7 +46,7 @@ const STATIC = ['unit', 'tones', 'keys'];
 const BROWSER = ['contrast', 'islands', 'seams', 'chrome', 'returning'];
 const GROUPS = [...STATIC, ...BROWSER];
 const ONLY = arg('only') ? arg('only').split(',').map((g) => g.trim()) : GROUPS.filter((g) => !BROWSER.includes(g) || BASE);
-const usage = (why) => { console.error(why + '\nusage: node tools/v4-check.mjs [--dir dist] [--only ' + GROUPS.join(',') + '] [--base http://127.0.0.1:<port>] [--pages all|/,/shop/] [--widths 375,1440]'); process.exit(2); };
+const usage = (why) => { console.error(why + '\nusage: node tools/v4-check.mjs [--dir dist] [--only ' + GROUPS.join(',') + '] [--base http://127.0.0.1:<port>] [--pages all|/,/shop/] [--widths 375,1440] [--features-off | --feature-off <name,name>]'); process.exit(2); };
 if (ONLY.some((g) => !GROUPS.includes(g))) usage('unknown group in --only: ' + ONLY.join(','));
 if (ONLY.some((g) => BROWSER.includes(g)) && !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(BASE)) usage('a browser group needs --base http://127.0.0.1:<port>');
 if ((ONLY.some((g) => STATIC.includes(g) && g !== 'unit') || arg('pages') === 'all') && !fs.existsSync(path.join(DIR, 'index.html'))) usage('no build in ' + DIR + ' (run node src/build.mjs first)');
@@ -44,6 +54,19 @@ if ((ONLY.some((g) => STATIC.includes(g) && g !== 'unit') || arg('pages') === 'a
 // version 4's storage keys, and version 2's, which must not be read again (the 21+ answer is shared on purpose)
 const KEYS = { age: 'highgrade-age-ok', cookie: 'highgrade-blaze-v4-cookie-consent', cart: 'highgrade-blaze-v4-cart' };
 const V2_KEYS = { cookie: 'highgrade-cookie-consent', cart: 'highgrade-blaze-cart' };
+// everything version 4 keeps in a browser: the name, whether the page has it, and how long it stays: until the visitor
+// clears it (local storage), or for one visit (session storage)
+const POPUP_KEY = 'highgrade-blaze-v4-rewards-popup';
+const STORED = [
+  [KEYS.age, true, 'local'], [KEYS.cookie, true, 'local'], [KEYS.cart, true, 'local'],
+  ['highgrade-blaze-v4-age-ok-at', on('ageWeek'), 'local'],
+  ['highgrade-blaze-v4-accessibility', on('access'), 'local'],
+  ['highgrade-blaze-v4-rewards-joined', on('rewardsPopup'), 'local'],
+  [POPUP_KEY, on('rewardsPopup'), 'session'],
+  ['highgrade-blaze-v4-announcement', on('announcement'), 'session'],
+  ['highgrade-blaze-v4-deals-view', on('deals') && !!FEATURES.deals.switcher, 'session'],
+];
+const CLEARED = ['highgrade-blaze-order']; // menu.js only removes it (an order choice of the first preview)
 const PRODUCT_PAGE = '/shop/flower/crescendo/';
 
 // ---------- reporting ----------
@@ -97,6 +120,15 @@ async function unit() {
   const rose = page('<section class="s-rhero band band--lit band--rose"></section><section class="s-more band band--lit band--rose"></section>');
   check('unit: a second tone class goes when the band turns white',
     applyTones(rose, '/rewards/'), page('<section class="s-rhero band band--lit band--rose"></section><section class="s-more band band--paper"></section>'));
+  // a page whose sections depend on a switch: its second list counts while the feature is on, and only then
+  const four = page('<section class="s-rhero band band--lit band--rose"></section><section class="s-earn band band--void"></section><section class="s-redeem band band--beam"></section><section class="s-more band band--void"></section>');
+  const rewardsOn = { rewards: { on: true } };
+  m = throwsWith(() => applyTones(four, '/rewards/', rewardsOn));
+  check('unit: with the rewards feature on, its page has four bands that alternate', m || letters(applyTones(four, '/rewards/', rewardsOn)).str, 'BWBW');
+  m = throwsWith(() => applyTones(four, '/rewards/', { rewards: { on: false } }));
+  check('unit: with it off, those four bands throw', m !== null && ['found 4 bands', 'expects 2'].every((s) => m.includes(s)), true);
+  m = throwsWith(() => applyTones(rose, '/rewards/', rewardsOn));
+  check('unit: with it on, the page without them throws', m !== null && ['found 2 bands', 'expects 4'].every((s) => m.includes(s)), true);
   const div = page('<div class="m-top band band--void"></div><div class="m-main band band--lit"></div>');
   check('unit: a div band turns white like a section', applyTones(div, '/shop/'), page('<div class="m-top band band--void"></div><div class="m-main band band--paper"></div>'));
   // a band is known by its class list alone: any element, either kind of quotes, a ">" in the attribute before it
@@ -142,12 +174,18 @@ function letters(html) {
   return { str: out.join(''), mixed: tones, outside };
 }
 
-function expectedFor(p) {
+const pathOf = (p) => p.split(/[?#]/)[0];
+function expectedFor(address) {
+  const p = pathOf(address);
   const fixed = {
-    '/': 'BBWBWBWB', '/404.html': 'B', '/about-us/': 'BWWBW', '/blog/': 'BWB', '/cannabis-laws-by-state/': 'BW',
-    '/cannabis-laws-by-state/california/': 'BWB', '/careers/': 'BWB', '/contact/': 'BW', '/deals/': 'BBW',
+    // the week's deals lead the home page and stand on /deals/; the points and the rewards are two bands of /rewards/; the
+    // month calendar takes the place of the empty state (white for white), so /events/ reads the same with and without it
+    '/': on('deals') ? 'WBBWBWBW' : 'BBWBWBWB', '/deals/': on('deals') ? 'BWBW' : 'BBW', '/rewards/': on('rewards') ? 'BWBW' : 'BW',
+    ...(on('account') ? { '/my-account/': 'BWB' } : {}),
+    '/404.html': 'B', '/about-us/': 'BWWBW', '/blog/': 'BWB', '/cannabis-laws-by-state/': 'BW',
+    '/cannabis-laws-by-state/california/': 'BWB', '/careers/': 'BWB', '/contact/': 'BW',
     '/disclaimer/': 'BW', '/privacy-policy/': 'BW', '/terms-and-conditions/': 'BW', '/events/': 'BWB', '/faq/': 'BWB',
-    '/getting-a-medical-card/': 'BWB', '/rewards/': 'BW', '/shop/': 'BW', '/shop/flower/': 'BWBW',
+    '/getting-a-medical-card/': 'BWB', '/shop/': 'BW', '/shop/flower/': 'BWBW',
     '/shop/vapes/': 'BWBW', '/shop/concentrates/': 'BWBW', '/shop/pre-rolls/': 'BWBW', '/shop/medical/': 'BWBWW',
     '/site-map/': 'BW',
   };
@@ -167,7 +205,8 @@ function tones() {
     if (/^\/blog\/[^/]+\/$/.test(p)) blogcats++;
     check(`tones: ${p} reads ${want}`, letters(html).str, want);
   }
-  check('tones: 61 pages seen', pages().length, 61);
+  const count = on('account') ? 62 : 61; // /my-account/ is a page only while its switch is on
+  check(`tones: ${count} pages seen`, pages().length, count);
   check('tones: no page outside the agreed list', unexpected, []);
   check('tones: 36 product pages all read WW', products, 36);
   check('tones: 2 blog category pages', blogcats, 2);
@@ -186,37 +225,60 @@ function keys() {
   const policy = (pages().find((p) => p.path === '/privacy-policy/') || { html: '' }).html;
   const main = policy.slice(policy.indexOf('<main id="main"'), policy.indexOf('</main>'));
   check('keys: /privacy-policy/ names the cookie choice, the cart and the 21+ answer', [KEYS.cookie, KEYS.cart, KEYS.age].filter((k) => !main.includes(k)), []);
+
+  // every name the built scripts and the pages' own scripts and attributes hold, with one place it was seen in. A shared
+  // script may still hold the name of a feature that is off; a name that is in neither list is a misspelled or a new one
+  const NAME = /highgrade-[a-z0-9-]+/g, seen = new Map();
+  const look = (where, text) => { for (const m of text.matchAll(/["'`](highgrade-(?:age-ok|cookie|blaze)[a-z0-9-]*)["'`]/g)) if (!seen.has(m[1])) seen.set(m[1], where); };
+  for (const f of fs.readdirSync(path.join(DIR, 'assets/js')).filter((x) => x.endsWith('.js'))) look('assets/js/' + f, fs.readFileSync(path.join(DIR, 'assets/js', f), 'utf8'));
+  for (const p of pages()) look(p.path, p.html);
+  const agreed = STORED.map(([k]) => k), kept = STORED.filter(([, has]) => has);
+  check('keys: no script and no page holds a storage name that is not agreed', [...seen].filter(([k]) => ![...agreed, ...CLEARED].includes(k)).map(([k, where]) => `${k} in ${where}`), []);
+  check(`keys: each of the ${kept.length} agreed names is in use`, kept.map(([k]) => k).filter((k) => !seen.has(k)), []);
+  // the policy's lists under "Cookies and browser storage": first what stays until it is cleared, then what stays for a visit
+  const from = main.indexOf('id="cookies"'), section = main.slice(from, main.indexOf('<h2', from));
+  const namesFor = (how) => kept.filter(([, , h]) => h === how).map(([k]) => k).sort();
+  check('keys: /privacy-policy/ lists exactly the names in use, what stays until it is cleared apart from what stays for a visit',
+    [...section.matchAll(/<ul>([\s\S]*?)<\/ul>/g)].map((m) => (m[1].match(NAME) || []).sort()), [namesFor('local'), namesFor('session')].filter((l) => l.length));
+  const counts = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  check('keys: /privacy-policy/ says how many there are, the same number everywhere', [...new Set([...main.matchAll(/\b([a-z]+) (?:small )?items\b/g)].map((m) => m[1]).filter((w) => counts.includes(w)))], [counts[kept.length]]);
 }
 
 // ---------- the browser groups: pages, widths and visits ----------
-const ONE_OF_EACH = ['/', '/shop/', '/shop/flower/', '/shop/medical/', PRODUCT_PAGE, '/deals/', '/rewards/', '/about-us/', '/blog/', '/blog/product-guides/',
+// while the week's deals are on, the home page stands here three times: as a visitor meets it today, on a Wednesday before a
+// store-wide sale, and on the sale day. The first of the two dates shows the whole week (today's column and the sale's side
+// by side), the second one day at a time (the sale's slide), while the page can show both
+const DEAL_DATES = !on('deals') ? [] : FEATURES.deals.switcher ? ['/?deals=week&today=2026-12-16', '/?deals=days&today=2026-12-19'] : ['/?today=2026-12-16', '/?today=2026-12-19'];
+const ONE_OF_EACH = ['/', ...DEAL_DATES, '/shop/', '/shop/flower/', '/shop/medical/', PRODUCT_PAGE, '/deals/', '/rewards/', ...(on('account') ? ['/my-account/'] : []), '/about-us/', '/blog/', '/blog/product-guides/',
   '/cannabis-laws-by-state/', '/cannabis-laws-by-state/california/', '/careers/', '/events/', '/faq/', '/getting-a-medical-card/', '/contact/', '/privacy-policy/', '/site-map/', '/404.html'];
-const PAGES = arg('pages') === 'all' ? pages().map((p) => p.path) : arg('pages') ? arg('pages').split(',').map((p) => p.trim()) : ONE_OF_EACH;
+const PAGES = arg('pages') === 'all' ? [...pages().map((p) => p.path), ...DEAL_DATES] : arg('pages') ? arg('pages').split(',').map((p) => p.trim()) : ONE_OF_EACH;
 const WIDTHS = (arg('widths') || '375,768,1024,1200,1440').split(',').map(Number);
 if (PAGES.some((p) => !expectedFor(p))) usage('a page in --pages has no agreed order of sections: ' + PAGES.filter((p) => !expectedFor(p)).join(', '));
 if (WIDTHS.some((w) => !(w >= 320 && w <= 2560))) usage('--widths takes numbers from 320 to 2560: ' + arg('widths'));
 
 const SETTLED = { [KEYS.age]: '1', [KEYS.cookie]: 'all' }; // past the 21+ gate, cookie choice made
+const QUIET = { [POPUP_KEY]: 'seen' }; // the rewards sign-up has opened before in this visit, so it does not interrupt a check
 let browser = null;
-// a new tab on a page, for a visitor whose browser holds `stored` for this site and nothing else
-async function visit(page, width, stored) {
+// a new tab on a page, for a visitor whose browser holds `stored` (and `session`, for this visit) for this site and nothing else
+async function visit(page, width, stored, session) {
   browser = browser || await launch();
   const pg = await browser.newPage({ width, height: { 375: 812, 768: 1024 }[width] || 900, mobile: width <= 768 });
   pg.shut = () => browser.send('Target.closeTarget', { targetId: pg.targetId });
   try {
     await pg.send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'local_storage' });
-    await pg.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { const s = ${JSON.stringify(stored)}; for (const k in s) localStorage.setItem(k, s[k]); } catch (e) {}` });
+    await pg.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { const s = ${JSON.stringify(stored)}, t = ${JSON.stringify(session)}; for (const k in s) localStorage.setItem(k, s[k]); for (const k in t) sessionStorage.setItem(k, t[k]); } catch (e) {}` });
     await pg.goto(BASE + page, { settle: 250 });
-    const got = await pg.eval("({ path: location.pathname, status: performance.getEntriesByType('navigation')[0].responseStatus, main: !!document.querySelector('main#main') })");
-    if (got.path !== new URL(BASE + page).pathname || got.status !== 200 || !got.main) throw new Error('the page did not load: ' + JSON.stringify(got));
+    const got = await pg.eval("({ path: location.pathname, status: performance.getEntriesByType('navigation')[0].responseStatus, main: !!document.querySelector('main#main'), deals: document.documentElement.getAttribute('data-deals-view') })"), asked = new URL(BASE + page);
+    if (got.path !== asked.pathname || got.status !== 200 || !got.main) throw new Error('the page did not load: ' + JSON.stringify(got));
+    if (asked.searchParams.has('deals') && got.deals !== asked.searchParams.get('deals')) throw new Error(`the deals were asked for as "${asked.searchParams.get('deals')}" and show as "${got.deals}"`);
     await pg.eval(`(window.v4 = (${pageTools})()).still()`);
     return pg;
   } catch (e) { await pg.shut(); throw e; }
 }
 // run `fn` on a page and close it; anything that goes wrong is a failed check, never a silent gap
-async function withPage(label, page, width, stored, fn) {
+async function withPage(label, page, width, stored, fn, session = QUIET) {
   let pg;
-  try { pg = await visit(page, width, stored); await fn(pg); } catch (e) {
+  try { pg = await visit(page, width, stored, session); await fn(pg); } catch (e) {
     if (e instanceof ControlError) throw e;
     none(label + ': runs to its end', [String(e.message).slice(0, 300)]);
   } finally { if (pg) await pg.shut(); }
@@ -441,12 +503,15 @@ function pageTools() {
     }
     return out;
   }
+  // what has to stand out by its shape, and any other button that draws a line all around itself (a button that is only words
+  // or a symbol draws none, and a line on one side parts it from the next). A button that cannot be pressed now may be faint
   const CONTROLS = 'input:not([type=hidden]), select, textarea, .btn, .chip, .m-sort, .m-filterbtn, .m-step';
+  const lined = (el) => { const s = css(el); return !el.matches(':disabled, [aria-disabled=true]') && ['Top', 'Right', 'Bottom', 'Left'].every((side) => hasLine(s[`border${side}Style`], s[`border${side}Width`]) && rgba(s[`border${side}Color`])[3] > 0); };
   function edges(scopes) {
     const bad = findings(), image = [];
     let count = 0, there = 0;
-    for (const scope of scopes) for (const el of scope.querySelectorAll(CONTROLS)) {
-      if (el.closest('dialog:not([open])')) continue;
+    for (const scope of scopes) for (const el of scope.querySelectorAll(CONTROLS + ', button')) {
+      if (el.closest('dialog:not([open])') || !(el.matches(CONTROLS) || lined(el))) continue;
       there++;
       const box = drawn(el);
       if (!box) continue;
@@ -594,8 +659,11 @@ function pageTools() {
     texts: (q) => texts([...document.querySelectorAll(q)]), edges: (q) => edges([...document.querySelectorAll(q)]), focus: (q) => focus([...document.querySelectorAll(q)]),
     grounds, tiles, tileTokens, seams, pause,
     lendHandle: (handle) => handles.set(handle.getRootNode().host, handle),
-    // nothing moves, nothing waits for a scroll, every <details> is open, and every layer can be found by a point
+    // nothing moves (the site's own switch for it stops what a timer moves: the days of the deals), nothing waits for a
+    // scroll, every <details> is open, and every layer can be found by a point
     still() {
+      document.documentElement.setAttribute('data-a11y-motion', '');
+      document.dispatchEvent(new CustomEvent('hg-motion'));
       const st = document.createElement('style');
       st.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}*{pointer-events:auto!important}*::before,*::after{pointer-events:none!important}';
       document.head.append(st);
@@ -704,6 +772,7 @@ async function lendHandles(pg, q) {
 }
 // the text, edge and focus rules inside `q`. The places only a picture can decide go to `pictures`
 async function readable(pg, label, q, pictures) {
+  if (!(await pg.eval(`document.querySelectorAll(${J(q)}).length`))) { none(`${label}: is on the page`, [`nothing matches ${q}, so there was nothing to read`]); return; }
   await lendHandles(pg, q);
   // one press of Tab, so the browser shows focus the way it does for the keyboard
   for (const type of ['rawKeyDown', 'keyUp']) await pg.send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
@@ -735,7 +804,7 @@ async function islands(pg, p, w) {
     const t = await pg.eval('v4.tileTokens()');
     none(`islands: paper.css sets ${t.count} tokens back on the tiles, equal to tokens.css`, t.bad);
   }
-  const want = p === '/' ? ['h-cat', 'h-guide'] : p === '/about-us/' ? ['p-cat'] : /^\/blog\//.test(p) ? ['p-post'] : [];
+  const want = pathOf(p) === '/' ? ['h-cat', 'h-guide'] : p === '/about-us/' ? ['p-cat'] : /^\/blog\//.test(p) ? ['p-post'] : [];
   const { count, bad } = await pg.eval('v4.tiles()'), kinds = Object.keys(count);
   if (!want.length && !kinds.length) return;
   none(`islands: ${p} at ${w}: ${kinds.map((k) => `${count[k]} .${k}`).join(' and ') || 'tiles'} stay black with light text`, [...want.filter((k) => !count[k]).map((k) => `no .${k} in the white sections`), ...bad]);
@@ -743,14 +812,15 @@ async function islands(pg, p, w) {
 
 // ---------- seams ----------
 let seamControlled = false;
-// a picture and a .img-slot with a heavy drop shadow, planted just before the first white section so that each reaches 30px
-// over the seam, must be found with their reach and shade. Else the finder may be looking at nothing and passing with 0
+// a picture and a .img-slot with a heavy drop shadow, planted just before the first white section that follows a black one
+// (the home page opens with a white one, which has no seam above it) so that each reaches 30px over the seam, must be found
+// with their reach and shade. Else the finder may be looking at nothing and passing with 0
 async function seamControl(pg) {
   if (seamControlled) return;
   // a box of no height right before the section holds both, side by side, hanging 30px below its top edge
   const plant = (tag, extra, left) => `<${tag} ${extra} style="position:absolute;z-index:50;left:${left}px;bottom:-30px;width:60px;height:60px;background:#808080;filter:drop-shadow(0 0 20px rgba(0,0,0,0.9))">${tag === 'img' ? '' : `</${tag}>`}`;
   const html = `<div id="v4-seam-box" style="position:relative;height:0">${plant('div', 'class="img-slot v4-seam-slot"', 20)}${plant('img', 'class="v4-seam-img" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt=""', 120)}</div>`;
-  await pg.eval(`(() => { const white = document.querySelector('main .band--paper'); let b = white; while (b.previousElementSibling && b.previousElementSibling.classList.contains('band--paper')) b = b.previousElementSibling; b.insertAdjacentHTML('beforebegin', ${J(html)}); })()`);
+  await pg.eval(`(() => { const white = (b) => b.classList.contains('band--paper'); [...document.querySelectorAll('main .band')].find((b, i, all) => i && white(b) && !white(all[i - 1])).insertAdjacentHTML('beforebegin', ${J(html)}); })()`);
   const { art } = await pg.eval('v4.seams()');
   await pg.eval("document.getElementById('v4-seam-box').remove()");
   const missed = ['v4-seam-slot', 'v4-seam-img'].filter((id) => !art.some((a) => a.where.includes('.' + id) && a.reach >= 20 && a.shade >= 0.8));
@@ -843,10 +913,35 @@ async function shopChrome(w) {
   });
   listPictures('/shop/ panels at ' + w, pictures);
 }
+// what V4's additions put around the sections, on /deals/, which has all of it: the bars, the Careers link and the three
+// panels. The accessibility panel is white like the menu's; the rewards sign-up opens the way it does for a visitor, by itself
+async function partsChrome(w) {
+  const at = `chrome: /deals/ at ${w}: `, pictures = [];
+  const bars = [['announcement', 'announcement bar', '.announce'], ['dealStrip', 'deal strip', '.deal-strip'], ['careers', 'Careers link', '.footer__career']].filter(([f]) => on(f));
+  const panels = [['access', 'accessibility panel', 'm-access'], ...(on('deals') ? [['leadMagnets', 'reminder', 'm-remind']] : [])].filter(([f]) => on(f));
+  if (bars.length + panels.length) await withPage(at + 'bars and panels', '/deals/', w, SETTLED, async (pg) => {
+    await control(pg);
+    for (const [, what, q] of bars) await readable(pg, at + what, q, pictures);
+    for (const [, what, id] of panels) {
+      await press(pg, `[data-open="${id}"]`);
+      if (!(await pg.eval(`!!v4.box('#${id}[open]')`))) { check(`${at}${what} opens`, 'not open', 'open'); continue; }
+      if (id === 'm-access') await tone(pg, at + what, '#' + id, { least: 230 });
+      await readable(pg, at + what, '#' + id, pictures);
+      await pg.eval(`document.getElementById('${id}').close()`);
+    }
+  });
+  if (on('rewardsPopup')) await withPage(at + 'rewards sign-up', '/deals/', w, SETTLED, async (pg) => {
+    for (let ms = 0; ms < FEATURES.rewardsPopup.afterSeconds * 1000 + 8000 && !(await pg.eval("!!v4.box('#m-join[open]')")); ms += 250) await sleep(250);
+    if (!(await pg.eval("!!v4.box('#m-join[open]')"))) { check(at + 'the rewards sign-up opens by itself', 'not open', 'open'); return; }
+    await sleep(300);
+    await readable(pg, at + 'rewards sign-up', '#m-join', pictures);
+  }, {});
+  listPictures('/deals/ bars and panels at ' + w, pictures);
+}
 async function chrome() {
   const widths = [1440, 375].filter((w) => WIDTHS.includes(w));
   if (!widths.length) { note('chrome: skipped, its cases run at 1440 and 375 and --widths has neither'); return; }
-  for (const [p, run] of [['/', homeChrome], [PRODUCT_PAGE, gateChrome], ['/shop/', shopChrome]]) {
+  for (const [p, run] of [['/', homeChrome], [PRODUCT_PAGE, gateChrome], ['/shop/', shopChrome], ['/deals/', partsChrome]]) {
     if (!PAGES.includes(p)) note(`chrome: the cases of ${p} are skipped, --pages leaves it out`);
     else for (const w of widths) await run(w);
   }
@@ -873,6 +968,8 @@ async function returning() {
 // ---------- run ----------
 if (ONLY.some((g) => BROWSER.includes(g))) {
   try { await fetch(BASE + '/'); } catch { usage('nothing answers at ' + BASE); }
+  const wrong = await notSame(BASE, DIR);
+  if (wrong) usage(wrong);
 }
 let stopped = null;
 try {

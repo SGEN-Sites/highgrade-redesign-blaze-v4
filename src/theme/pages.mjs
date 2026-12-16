@@ -10,6 +10,7 @@
 import { page, crumbsHtml, icon } from './shell.mjs';
 import { esc, escA, attrs, linkAttrs, gimg, photo, stripTags, absUrl, demoForm, slugify } from './util.mjs';
 import { privacyProse } from './privacy.mjs';
+import * as F from './features.mjs';
 
 // ---------- shared facts (read, never retyped) ----------
 // High Grade is a storefront (owner, 2026-12-07): pick-up is the only way an order is collected, and no page here may
@@ -233,7 +234,8 @@ function faq(ctx) {
       { q: "What's on the menu?", a: `<p>${list(s.categories.map((c) => a(catPath(c), c.label)))}.</p><p>Brands on the menu: ${list(s.brandsOnMenu.map((b) => a(brandHref(ctx, b.name), b.name)))}.</p><p>${a('/shop/', 'Browse the menu')}</p>` },
       { q: 'Is there a first-customer offer?', a: `<p>${esc(ctx.ia.promo.text)}.</p><p>${a(DEALS_PATH + '#first-customer', 'First-customer offer')}</p>` },
       { q: 'Is there a referral offer?', a: `<p>${esc(s.referral.title)}.</p><p>${a(DEALS_PATH + '#refer-a-friend', 'Refer a friend')}</p>` },
-      { q: 'What deals are there?', a: `<p>${list(s.deals.map((d) => esc(dealWords(d))))}.</p><p>${a(DEALS_PATH, 'See all deals')}</p>` },
+      // the week's deals first, while they are on; then what the mockup has on the menu
+      { q: 'What deals are there?', a: `${F.on(ctx, 'deals') ? `<p>A new deal every day: ${esc(ctx.weekly.range)} selected brands, the same every week, plus store-wide sale days.</p><p>On the menu: ` : '<p>'}${list(s.deals.map((d) => esc(dealWords(d))))}.</p><p>${a(DEALS_PATH, 'See all deals')}</p>` },
       { q: 'How do I get deals and updates?', a: `<p>${esc(s.insider.body)}</p><p>${a('/events/#insider', s.insider.title)}</p>` },
     ] },
     { id: 'law', title: 'ID, age & the law', items: [
@@ -270,16 +272,16 @@ function events(ctx) {
   const crumbs = [['/', 'Home'], [path, 'Events']];
   const h = hero(ctx, {
     crumbs, kick: 'Events', title: `High Grade <span class="accent">events</span>`,
-    lede: `Events from ${esc(s.name)} will be listed here.`,
+    lede: F.on(ctx, 'events') ? 'Vendor days and store-wide sales, month by month.' : `Events from ${esc(s.name)} will be listed here.`,
     ctas: [btn('#insider', s.insider.button), btn('/shop/', 'Browse the menu', 'btn--glass')],
     bg: 'g-gold-dust', cut: heroCut(ctx, 'high-90s-preroll-pack.webp', 'p-hero__cut--events'), mod: 'p-hero--events',
   });
   const main = `${h}
-${band(`<div class="wrap wrap--narrow"><div class="p-empty glass glass--strong glass--lit" data-reveal>${icon('clock', 'p-empty__ico')}<h2 class="display p-empty__title" id="events-list">Upcoming <span class="accent">events</span></h2><p class="p-empty__line">No events are posted yet.</p></div></div>`, { tone: 'lit', mod: 'p-band--empty', label: 'events-list', clip: pool('p-pool--center') })}
+${F.eventsCalendar(ctx) || band(`<div class="wrap wrap--narrow"><div class="p-empty glass glass--strong glass--lit" data-reveal>${icon('clock', 'p-empty__ico')}<h2 class="display p-empty__title" id="events-list">Upcoming <span class="accent">events</span></h2><p class="p-empty__line">No events are posted yet.</p></div></div>`, { tone: 'lit', mod: 'p-band--empty', label: 'events-list', clip: pool('p-pool--center') })}
 <section class="band band--void p-band p-band--insider" id="insider" aria-labelledby="insider-title"><div class="band__clip" aria-hidden="true"><span class="band__bg p-band__art">${gimg('g-smoke-beam', { alt: '', sizes: '100vw', cls: 'screen p-band__art-img' })}</span><span class="grain"></span></div><div class="wrap">${insider(ctx)}</div></section>`;
   return out(ctx, {
     path, name: 'Events', mod: 'events', crumbs, main,
-    description: `${s.name} events: none are posted yet. ${s.insider.title}`,
+    description: F.on(ctx, 'events') ? `${s.name} events: a month calendar of vendor days and store-wide sales. ${s.insider.title}` : `${s.name} events: none are posted yet. ${s.insider.title}`,
   });
 }
 
@@ -295,8 +297,11 @@ function careers(ctx) {
     bg: 'g-smoke-beam', mod: 'p-hero--careers',
   });
   const form = formWith({ id: 'application-form', fields: ['Name', 'Email', 'Phone', 'Position of interest', 'Message'], button: 'Submit application' }, { area: ['Message'], tel: ['Phone'] });
+  // the footer's Careers link says "Now hiring" while this switch is on: so does the page it leads to. Not tied to the bar
+  // above the top bar, which may carry another message one day
+  const hiring = F.on(ctx, 'careers');
   const main = `${h}
-${band(`<div class="wrap wrap--narrow"><div class="p-empty glass glass--strong glass--lit" data-reveal>${icon('user', 'p-empty__ico')}<h2 class="display p-empty__title" id="careers-open">Open <span class="accent">positions</span></h2><p class="p-empty__line">No openings are posted yet.</p></div></div>`, { tone: 'lit', mod: 'p-band--empty', label: 'careers-open', clip: pool('p-pool--center') })}
+${band(`<div class="wrap wrap--narrow"><div class="p-empty glass glass--strong glass--lit" data-reveal>${icon('user', 'p-empty__ico')}<h2 class="display p-empty__title" id="careers-open">Open <span class="accent">positions</span></h2><p class="p-empty__line">${hiring ? `${esc(s.name)} is hiring. Send the application below and name the position that interests you.` : 'No openings are posted yet.'}</p></div></div>`, { tone: 'lit', mod: 'p-band--empty', label: 'careers-open', clip: pool('p-pool--center') })}
 <section class="band band--void p-band p-band--application" id="application" aria-labelledby="application-title"><div class="band__clip" aria-hidden="true"><span class="band__bg p-band__art">${gimg('g-gold-dust', { alt: '', sizes: '100vw', cls: 'screen p-band__art-img' })}</span><span class="grain"></span></div>
 <div class="wrap p-apply">
 <div class="p-apply__copy" data-reveal>${kicker('Application')}<h2 class="display p-apply__title" id="application-title">Apply <span class="accent">to High Grade</span></h2><p class="p-apply__line">Name, email, phone, the position you are interested in and a short message.</p></div>
@@ -304,7 +309,7 @@ ${band(`<div class="wrap wrap--narrow"><div class="p-empty glass glass--strong g
 </div></section>`;
   return out(ctx, {
     path, name: 'Careers', mod: 'careers', crumbs, main,
-    description: `Careers at ${s.name}: no openings are posted yet. Send your name, email, phone, position of interest and a message with the application form.`,
+    description: `Careers at ${s.name}: ${hiring ? 'send' : 'no openings are posted yet. Send'} your name, email, phone, position of interest and a message with the application form.`,
   });
 }
 
@@ -398,7 +403,7 @@ function medicalCard(ctx) {
 ${band(`<div class="wrap wrap--narrow p-law">
 ${secHead('mmic-facts', 'Official sources', `The medical <span class="accent">card</span>`)}
 ${factList([med, ...s.caLaw.mmic])}
-<div class="p-law__meta" data-reveal>${reviewed(ctx, true)}</div>
+<div class="p-law__meta" data-reveal>${reviewed(ctx, true)}</div>${F.line(F.doctorSpot(ctx))}
 </div>`, { tone: 'lit', mod: 'p-band--law', label: 'mmic-facts', clip: `<span class="band__bg p-band__art p-band__art--soft">${gimg('g-smoke-beam', { alt: '', sizes: '100vw', cls: 'screen p-band__art-img' })}</span>${pool('p-pool--left')}` })}
 ${band(`<div class="wrap p-cta glass glass--strong glass--lit" data-reveal><div><h2 class="display p-cta__title" id="medical-menu">The medical <span class="accent">menu</span></h2><p class="p-cta__line">${esc(s.categories.find((c) => c.slug === 'medical').label)} is one of the categories on the ${esc(s.name)} menu.</p></div><div class="btn-row">${btn('/shop/medical/', 'Shop medical')}${btn('/faq/', 'FAQ', 'btn--glass')}</div></div>`, { mod: 'p-band--cta', label: 'medical-menu', clip: pool('p-pool--right') })}`;
   return out(ctx, {

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../lib/paths.mjs';
 import { icon } from './shell.mjs';
+import { on } from './features.mjs';
 import { esc, escA, attrs, linkAttrs, gimg, photo, slugify } from './util.mjs';
 
 export const SHOP = '/shop/';
@@ -79,6 +80,14 @@ export function menuOf(ctx) {
   return out;
 }
 
+// ---------- the week's deals (src/content/weekly-deals.json) beside the menu ----------
+// The menu's prices do not follow the deal of the day: they will come from the store's own system. While the week is a
+// sample every place with prices says so: the lists, the product pages, "On sale" on /deals/ and the cart (shell.mjs)
+export const samplePrices = (ctx) => ((on(ctx, 'deals') || on(ctx, 'dealStrip')) && ctx.weekly.sample
+  ? '<p class="s-note m-sample">Sample prices: the deal of the day is not taken off yet.</p>' : '');
+// the picture card of a header menu (ia.json nav[].feature). "daily" is what the Deals card says while the week's deals are on
+export const navFeature = (ctx, f) => (f && f.daily && on(ctx, 'deals') ? { ...f, line: f.daily } : f);
+
 // ---------- one product ----------
 export function pimg(ctx, p, { cls = '', sizes = '', eager = false, alt = null } = {}) {
   const base = '/assets/menu/' + p.id;
@@ -117,10 +126,10 @@ export function card(ctx, p, { eager = false } = {}) {
 }
 
 // ---------- a titled row of cards that scrolls sideways, with previous / next buttons ----------
-export function row(ctx, { id = '', title, line = '', all = null, allOf = '', items, h = 'h2', cls = '' }) {
+export function row(ctx, { id = '', title, line = '', note = '', all = null, allOf = '', items, h = 'h2', cls = '' }) {
   const hid = 'm-h-' + (id || slugify(title));
   return `<section class="m-sec${cls ? ' ' + cls : ''}"${attrs({ id })} aria-labelledby="${hid}">
-<header class="m-sec__head"><div class="m-sec__t"><${h} class="m-sec__h" id="${hid}">${esc(title)}</${h}>${line ? `<p class="m-sec__line">${line}</p>` : ''}</div>${all ? `<a class="m-all"${linkAttrs(all)}>View all<span class="sr-only"> ${esc(allOf || title)}</span>${icon('right')}</a>` : ''}</header>
+<header class="m-sec__head"><div class="m-sec__t"><${h} class="m-sec__h" id="${hid}">${esc(title)}</${h}>${line ? `<p class="m-sec__line">${line}</p>` : ''}</div>${all ? `<a class="m-all"${linkAttrs(all)}>View all<span class="sr-only"> ${esc(allOf || title)}</span>${icon('right')}</a>` : ''}</header>${note ? '\n' + note : ''}
 <div class="m-row" data-row>
 <ul class="m-row__list" role="list" data-row-list>
 ${items.map((p) => card(ctx, p)).join('\n')}
@@ -188,8 +197,14 @@ const catLinks = (ctx) => {
   const by = new Map(ctx.site.categories.map((c) => [c.label, c]));
   return [{ key: '', label: 'All', href: SHOP }, ...ctx.site.menuBar.map((label) => (by.has(label) ? { key: by.get(label).slug, label, href: catPath(by.get(label)) } : { key: 'deals', label, href: DEALS }))];
 };
+// the highest percentage of the week's range ("40-50% off"), which the Deals tile shows while the week's deals are on
+export function topOfRange({ range }) {
+  const all = String(range || '').match(/\d+/g);
+  if (!all) throw new Error('weekly-deals.json: range has no percentage in it: ' + range);
+  return Math.max(...all.map(Number));
+}
 export function catTiles(ctx) {
-  const top = Math.max(...ctx.menu.dealRules.map((r) => r.percent));
+  const top = on(ctx, 'deals') ? topOfRange(ctx.weekly) : Math.max(...ctx.menu.dealRules.map((r) => r.percent));
   return `<nav class="m-cats" aria-label="Menu categories"><ul class="m-cats__list" role="list">${catLinks(ctx).map((c) => `<li><a class="m-cat m-cat--${c.key || 'all'}"${linkAttrs(c.href, c.key ? {} : { 'aria-current': 'page' })}><span class="m-cat__art" aria-hidden="true">${c.key === 'deals' ? `<span class="m-cat__pct">${top}%</span>` : gimg(TILE_ART[c.key], { alt: '', cls: 'm-cat__img', sizes: '(max-width: 1023px) 160px, 190px', eager: true })}</span><span class="m-cat__t">${esc(c.label)}</span></a></li>`).join('')}</ul></nav>`;
 }
 export const catPills = (ctx, current) => `<nav class="m-pills" aria-label="Menu categories"><ul class="m-pills__list" role="list">${catLinks(ctx).map((c) => `<li><a class="chip"${linkAttrs(c.href, c.key === current ? { 'aria-current': 'page' } : {})}>${esc(c.label)}</a></li>`).join('')}</ul></nav>`;

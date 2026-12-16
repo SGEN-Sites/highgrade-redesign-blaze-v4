@@ -1,8 +1,9 @@
 /* paper-product.css - a product's own page on white. Product pages are white from top to bottom (src/lib/tones.mjs).
-   Loaded after paper.css and built on its white tokens, which are used here and never re-declared. Colour only: every
-   size, space and position is menu.css's. Text, icons and the price follow the tokens by themselves; what stands here
-   is what menu.css paints in fixed colours for the black look.
+   Loaded after paper.css and built on its white tokens, which are used here and never re-declared. Colour only, but for
+   "Add to cart" (4, 6): every other size, space and position is menu.css's. Text, icons and the price follow the tokens by
+   themselves; what stands here is what menu.css paints in fixed colours for the black look.
      1 photo pane   2 facts and links   3 price box and stepper   4 phones: the buy row   5 the line above "More ..."
+     6 "Add to cart" in a narrow row
    "Add to cart" is .btn--sun (paper.css); the cards under "More ...", the note and the panels are paper-menu.css's. */
 
 .band--paper .m-prod {
@@ -39,7 +40,25 @@
    shadow as its top edge (short, because in its own place the line has to read as a plain divider) */
 @media (max-width: 760px) {
   .band--paper .m-buy__row { background: var(--ink-0); box-shadow: 0 -1px 0 var(--ink-4), var(--p-lift); }
+  /* it can only float inside the box it belongs to. That was the text under the photo, which starts below the screen on a
+     short phone: the page opened with half a button, or none. Phones have one column anyway, so here the text is no box
+     of its own and the row may float over the foot of the photo too */
+  .m-prod { display: block; }
+  html:not(.cookie-bar-open) .m-prod__info { display: contents; } /* while the cookie card is up, the row above it would hide the photo */
+  .m-prod__media { margin-bottom: 18px; } /* the gap that stood between the two, and then the padding */
+  .m-prod__info::before { content: ""; display: block; height: 6px; }
+  .m-prod__info { padding-top: 0; }
 }
 
 /* ======================================================================== 5. the line above "More ..." */
 .m-page--prod .m-main--more { border-top-color: var(--ink-4); }
+
+/* ======================================================================== 6. "Add to cart" in a narrow row */
+/* the stepper leaves it 152px of a 288px row, on the smallest phones and on tablets, where the picture stands beside it:
+   icon and words came within 5px of its round ends, and larger text went past them */
+.m-buy__row { container-type: inline-size; }
+.m-buy__row > .m-buy__add { padding-inline: 14px; font-size: min(0.9375rem, 5.3cqi); }
+@container (max-width: 340px) {
+  .m-buy__row > .m-buy__add { gap: 7px; padding-inline: 8px; letter-spacing: 0.04em; }
+  .m-buy__add > .ico { width: 18px; height: 18px; }
+}

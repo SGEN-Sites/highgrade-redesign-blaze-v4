@@ -15,6 +15,8 @@ const report = [];
 try {
   for (const w of widths) {
     const p = await b.newPage({ width: w, height: Number(args.height || 900), mobile: false });
+    // the rewards sign-up that opens once per visit counts as seen, so it cannot come up in the middle of a run
+    await p.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{sessionStorage.setItem('highgrade-blaze-v4-rewards-popup','seen')}catch(e){}" });
     // --init "<js>" runs before any page script (e.g. pre-set the 21+ consent so the gate stays closed)
     if (args.init) await p.send('Page.addScriptToEvaluateOnNewDocument', { source: String(args.init) });
     if (args['reduced-motion']) await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

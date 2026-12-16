@@ -12,6 +12,8 @@
 // Every word in the chrome comes from ctx.site / ctx.ia (the brand's own) except neutral glue (Menu, Close menu, the
 // gate's question and buttons). No licence number is ever rendered.
 import { esc, escA, attrs, href, linkAttrs, gimg } from './util.mjs';
+import * as F from './features.mjs';
+import { navFeature, samplePrices } from './menu.mjs';
 
 export const CSS_ORDER = ['fonts', 'tokens', 'base', 'components', 'motion', 'shell', 'home', 'shop', 'menu', 'hubs', 'pages', 'mobile', 'fix'];
 // stylesheets linked after CSS_ORDER when site.json's "theme" names them (the build fails when one of them is missing)
@@ -113,7 +115,7 @@ function navHtml(ctx, path) {
 <div class="mega" id="${id}" data-mega-panel>
 <div class="mega__panel glass glass--lit wrap wrap--wide">
 <div class="mega__groups" style="--cols:${n}">${it.mega.map((g) => megaGroup(ctx, g, path)).join('')}</div>
-${megaCard(it.feature)}
+${megaCard(navFeature(ctx, it.feature))}
 </div>
 </div>
 </li>`;
@@ -140,7 +142,7 @@ function headerHtml(ctx, path) {
 ${navHtml(ctx, path)}
 <div class="header-tools">
 <a class="header-tool header-tool--search"${linkAttrs('/shop/', { title: 'Search the menu', 'data-open': 'm-search' })}>${icon('search')}<span class="sr-only">Search the menu</span></a>
-<a class="header-tool header-tool--account"${linkAttrs('/rewards/#join', { title: 'My account' })}>${icon('user')}<span class="sr-only">My account</span></a>
+<a class="header-tool header-tool--account"${linkAttrs(ctx.ia.utility.account.href, { title: 'My account' })}>${icon('user')}<span class="sr-only">My account</span></a>
 <a class="header-tool header-tool--cart"${linkAttrs('/shop/', { title: 'Cart', 'data-open': 'm-cart' })}>${icon('cart')}<span class="sr-only">Cart</span><span class="m-badge" data-cart-count hidden></span></a>
 <a class="btn btn--sun btn--sm header-cta"${linkAttrs(cta.href)}>${esc(cta.label)}</a>
 <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" data-nav-toggle>${icon('menu')}<span class="sr-only">Open menu</span></button>
@@ -155,7 +157,7 @@ function footerHtml(ctx) {
   const s = ctx.site;
   const f = ctx.ia.footer;
   const h = s.hours;
-  const linkList = (arr) => `<ul class="footer__links">${arr.map(([u, l]) => `<li><a${linkAttrs(u)}>${esc(l)}</a></li>`).join('')}</ul>`;
+  const linkList = (arr) => `<ul class="footer__links">${arr.map(([u, l]) => F.footerLink(ctx, u, l)).join('')}</ul>`;
   const col = (c) => {
     if (c.links) return `<div class="footer__col"><h2 class="footer__h">${esc(c.title)}</h2>${linkList(c.links)}</div>`;
     if (c.contact) {
@@ -247,7 +249,7 @@ function panelsHtml(ctx) {
 </div>
 <div class="m-panel__foot">
 <p class="m-cart__save" data-cart-save hidden><span>You save</span><strong></strong></p>
-<p class="m-cart__sum"><span>Subtotal</span><strong data-cart-sum>$0.00</strong></p>
+<p class="m-cart__sum"><span>Subtotal</span><strong data-cart-sum>$0.00</strong></p>${F.line(samplePrices(ctx))}
 <button class="btn btn--sun m-cart__go" type="button" data-checkout data-note="${escA(CART_NOTE)}">Checkout</button>
 <p class="m-cart__note" role="status" data-checkout-note></p>
 </div>
@@ -288,25 +290,25 @@ ${Object.entries(og || {}).map(([k, v]) => `<meta property="${escA(k)}" content=
 <link rel="preload" href="/assets/fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
 ${pre}
 ${css}
-<script>document.documentElement.classList.add('js');</script>
+<script>document.documentElement.classList.add('js');</script>${F.prePaint(ctx, path)}
 ${ld}
 </head>
 <body${attrs({ class: bodyClass })}>
 <a class="skip" href="#main">Skip to main content</a>
 ${cookieBarHtml(ctx)}
 <div class="site">
-${utilityHtml(ctx)}
-${headerHtml(ctx, path)}
+${F.announcement(ctx)}${utilityHtml(ctx)}
+${headerHtml(ctx, path)}${F.line(F.dealStrip(ctx, path))}
 ${crumbs && crumbs.length && !heroCrumbs ? `<div class="crumbs-bar"><div class="wrap wrap--wide">${crumbsHtml(crumbs)}</div></div>` : ''}
 <main id="main">
 ${main}
 </main>
 ${footerHtml(ctx)}
 </div>
-${panelsHtml(ctx)}
+${panelsHtml(ctx)}${F.dialogs(ctx, path)}
 ${gateHtml(ctx)}
 <script src="/assets/js/site.js" defer></script>
-<script src="/assets/js/menu.js" defer></script>
+<script src="/assets/js/menu.js" defer></script>${F.scriptTags(ctx)}
 ${scripts.map((s) => `<script src="/assets/js/${s}" defer></script>`).join('\n')}
 </body>
 </html>`;

@@ -1,0 +1,301 @@
+/* feat-deals.css - the week's deals (feat-deals.mjs): the section above the home hero that holds both views and its
+   preview control, the whole-week view (there and on /deals/), the strip with today's deal, and the two slides in the
+   menu's banner. Colours are tokens, so all of it is right in black and white (.band--paper) and in the dark look.
+   The day is an attribute of <html>, set in <head> before the first paint (prePaint): nothing here waits for a script.
+     1 one of the two views   2 the preview control   3 the whole week: a day   4 today and the sale day
+     5 rows, below 1024px   6 columns, from 1024px   7 below the week   8 the strip   9 the menu's banner */
+
+/* a discount inside a line of text: white on red, as on the menu's cards, so it is readable on any ground */
+.dk { display: inline-block; padding: 0.22em 0.62em; border-radius: var(--r-pill); background-color: var(--ember); color: var(--white); font-family: var(--font-ui); font-weight: 600; line-height: 1.2; white-space: nowrap; }
+
+/* ======================================================================== 1. one of the two views
+   The whole week shows by itself: it needs no script. Only <html data-deals-view="days"> puts the other one in its place */
+.band.h-week { padding-block: 20px clamp(26px, 2.6vw, 40px); }
+.h-week > [data-deals-view="days"], html[data-deals-view="days"] .h-week > [data-deals-view="week"] { display: none; }
+html[data-deals-view="days"] .h-week > [data-deals-view="days"] { display: block; }
+
+/* ======================================================================== 2. the preview control: pick one of two versions
+   A dashed edge says that it is a note on the design, no part of it. The chosen half follows the attribute too, so it is
+   right from the first paint */
+.dv-bar { display: none; position: relative; z-index: 1; margin-bottom: 14px; } /* on top: the box of a big NATS number reaches far above the number and would take the taps */
+html.js .dv-bar { display: flex; justify-content: flex-end; }
+.dv { display: flex; align-items: center; gap: 2px; padding: 3px; border: 1px dashed var(--ink-5); border-radius: var(--r-pill); font-family: var(--font-ui); }
+.dv__k { padding: 0 10px 0 14px; font-size: 0.8125rem; font-weight: 600; line-height: 1.2; white-space: nowrap; color: var(--bone); }
+.dv__b { min-height: 36px; padding: 0 14px; white-space: nowrap; border-radius: var(--r-pill); font-size: 0.875rem; font-weight: 600; line-height: 1.2; color: var(--bone-2); transition: color var(--t-fast), background-color var(--t-fast); }
+html[data-deals-view="days"] .dv__b[data-deals-to="days"], html[data-deals-view="week"] .dv__b[data-deals-to="week"] { color: var(--sun-ink); background-color: var(--sun); }
+@media (hover: hover) { .dv__b:hover { color: var(--bone); background-color: var(--ink-4); } }
+@media (min-width: 768px) {
+  /* the week's heading leaves the right half of its line free: the control stands there and takes no height */
+  html[data-deals-view="week"] .dv-bar { position: absolute; inset: 20px 0 auto; z-index: 1; margin-bottom: 0; pointer-events: none; }
+  html[data-deals-view="week"] .dv { pointer-events: auto; }
+  .h-week .dw__h { padding-right: 27rem; }
+}
+/* tablets: both views need the rest of that line, so there the control keeps its size when the text grows */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .dv__k { font-size: 13px; }
+  .dv__b { font-size: 14px; }
+  .h-week .dw__h { padding-right: 424px; }
+}
+@media (max-width: 767.98px) {
+  .band.h-week { padding-top: 12px; }
+  .dv { flex-wrap: wrap; width: 100%; padding: 4px; border-radius: var(--r-md); }
+  .dv__k { flex: 1 0 100%; padding: 4px 8px 6px; text-align: center; }
+  .dv__b { flex: 1 1 0; min-height: 44px; padding: 0 8px; border-radius: 10px; }
+}
+@media (forced-colors: active) { .dv__b[aria-pressed="true"] { outline: 2px solid Highlight; } }
+
+/* ======================================================================== 3. the whole week: a day
+   NATS is as wide as it is high and "50%" is exactly as wide as "OFF": set one above the other they make a block, and
+   the block fills the column. Its size comes from the day's own width (cqi), so it fills it at every window size */
+.band.s-week { padding-block: clamp(36px, 4.4vw, 64px); scroll-margin-top: -17px; } /* a link to it ends right under the header */
+.dw__h { display: flex; flex-wrap: wrap; gap: 0 0.24em; align-items: center; min-height: 44px; font-size: clamp(2.1rem, 3.7vw, 3.3rem); }
+.dw__days { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.dw__day {
+  --d-ground: var(--ink-1);      /* the day: solid, as red needs the black of the dark look to stay at 3:1 */
+  --d-ink: var(--bone);          /* what is written on it */
+  --d-number: var(--ember);
+  --d-line: var(--glass-border);
+  --d-edge: var(--bone-3);       /* the edge of its button, and the button's label once the pointer fills it */
+  --d-fill: var(--ink-0);
+  position: relative;
+  container-type: inline-size;   /* the words and numbers below are sized by its width */
+  border: 1px solid var(--d-line);
+  border-radius: var(--round, var(--r-md));
+  background-color: var(--d-ground);
+  color: var(--d-ink);
+}
+.dw__name { font-size: 1.6rem; line-height: 1; color: inherit; }
+.dw__tag { display: var(--tag, none); font: 600 0.8125rem/1.2 var(--font-ui); }
+.dw__today { display: var(--today, none); }
+.dw__saletag { display: var(--saletag, inline); }
+.dw__deal { display: var(--deal, contents); }
+.dw__sale { display: var(--sale, none); }
+/* its first digit stands on the line of the words. The box around NATS letters is four times as high as they are: below 1024px
+   it would lie over the button of the day above and take its presses */
+.dw__pct { margin-left: -0.02em; font-family: var(--font-display); line-height: 0.63; text-transform: uppercase; white-space: nowrap; color: var(--d-number); pointer-events: none; }
+.dw__brands { margin: 0; padding: 0; list-style: none; font: 500 0.9375rem/1.45 var(--font-ui); color: var(--d-ink); }
+.dw__store { font-family: var(--font-display); font-size: 1.7rem; line-height: 0.9; text-transform: uppercase; }
+.dw__remind { display: none; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 1px solid var(--d-edge); border-radius: var(--r-pill); font: 600 0.8125rem/1.15 var(--font-ui); color: var(--d-ink); transition: color var(--t-fast), background-color var(--t-fast), border-color var(--t-fast); }
+html.js .dw__remind { display: inline-flex; } /* it opens a dialog, which needs the script */
+.dw__remind .ico { width: 16px; height: 16px; }
+.dw__remind:focus-visible { outline-color: var(--d-ink); outline-offset: 2px; border-radius: var(--r-pill); }
+@media (hover: hover) { .dw__remind:hover { color: var(--d-fill); background-color: var(--d-ink); border-color: var(--d-ink); } }
+
+/* ======================================================================== 4. today and the sale day
+   the sale day comes second: when it is today it keeps the red, and the tag says "Today" */
+html[data-dow="0"] .dw__day[data-day="0"], html[data-dow="1"] .dw__day[data-day="1"], html[data-dow="2"] .dw__day[data-day="2"], html[data-dow="3"] .dw__day[data-day="3"],
+html[data-dow="4"] .dw__day[data-day="4"], html[data-dow="5"] .dw__day[data-day="5"], html[data-dow="6"] .dw__day[data-day="6"] {
+  --d-ground: var(--sun);
+  --d-ink: var(--sun-ink);
+  --d-number: var(--sun-ink);    /* red on black is 3.2:1, the dullest number of the week: today's is the loudest */
+  --d-line: var(--sun);
+  --d-edge: var(--sun-ink);
+  --d-fill: var(--sun);
+  --round: var(--round-tagged);
+  --tag: block;
+  --today: inline;
+  --saletag: none;
+  --grid: var(--grid-today);     /* below 1024px today is no row but the big card on top: its measures are in 5 */
+  --name: var(--name-today);
+  --pct: var(--pct-today);
+  --lines: var(--lines-today);
+  --words: var(--words-today);
+  --store: var(--store-today);
+  --air: var(--air-today);
+  --bell: block;
+}
+html[data-sale-dow~="0"] .dw__day[data-day="0"], html[data-sale-dow~="1"] .dw__day[data-day="1"], html[data-sale-dow~="2"] .dw__day[data-day="2"], html[data-sale-dow~="3"] .dw__day[data-day="3"],
+html[data-sale-dow~="4"] .dw__day[data-day="4"], html[data-sale-dow~="5"] .dw__day[data-day="5"], html[data-sale-dow~="6"] .dw__day[data-day="6"] {
+  --d-ground: var(--ember);
+  --d-ink: var(--white);
+  --d-number: var(--white);
+  --d-line: var(--ember);
+  --d-edge: var(--white);
+  --d-fill: var(--ember);
+  --round: var(--round-tagged);
+  --tag: block;
+  --deal: none;
+  --sale: contents;
+  --grid-row: var(--grid-sale);
+}
+
+/* ======================================================================== 5. rows, below 1024px */
+@media (max-width: 1023.98px) {
+  /* the week starts with today: the days before it go to the end. deals.js then puts them there in the page as well, for
+     the keyboard and for screen readers */
+  html[data-dow="2"] .dw__days:not([data-from-today]) > :nth-child(-n + 1),
+  html[data-dow="3"] .dw__days:not([data-from-today]) > :nth-child(-n + 2),
+  html[data-dow="4"] .dw__days:not([data-from-today]) > :nth-child(-n + 3),
+  html[data-dow="5"] .dw__days:not([data-from-today]) > :nth-child(-n + 4),
+  html[data-dow="6"] .dw__days:not([data-from-today]) > :nth-child(-n + 5),
+  html[data-dow="0"] .dw__days:not([data-from-today]) > :nth-child(-n + 6) { order: 1; }
+
+  .dw__day {
+    --name-today: min(2rem, 11cqi);
+    --pct-today: min(31cqi, 10rem);   /* "50% OFF" on one line, as wide as the card */
+    --lines-today: inline;
+    --words-today: 1rem;
+    --store-today: min(13.8cqi, 4.4rem);
+    --air-today: 12px;
+    display: grid;
+    grid-template: var(--grid, var(--grid-row));
+    gap: var(--air, 8px) 14px;
+    align-items: start;
+    padding: 14px;
+  }
+  .dw__name { grid-area: name; align-self: center; font-size: var(--name, min(1.6rem, 9.4cqi)); }
+  .dw__tag { grid-area: tag; place-self: center start; padding: 0.3em 0.8em; border-radius: var(--r-pill); background-color: var(--d-ink); color: var(--d-ground); }
+  .dw__pct { grid-area: pct; font-size: var(--pct, 4rem); }
+  .dw__pct span { display: var(--lines, block); }
+  .dw__brands, .dw__store { grid-area: list; }
+  .dw__brands { font-size: var(--words, 0.875rem); }
+  .dw__store { font-size: var(--store, 1.7rem); }
+  .dw__brands li { display: inline-block; max-width: 100%; } /* the names run on as text: a line breaks between two names, never inside one that fits */
+  .dw__brands li:not(:last-child)::after { content: ","; }
+  .dw__remind { grid-area: remind; padding: 0 6px; }
+  .dw__remind .ico { display: var(--bell, none); }
+}
+/* phones: the number in front, the button below it */
+@media (max-width: 599.98px) {
+  .dw__day {
+    --grid-row: "pct name" auto "pct list" 1fr "remind list" auto / 6rem minmax(0, 1fr);
+    --grid-sale: "pct name" auto "pct list" 1fr "remind tag" auto / 6rem minmax(0, 1fr);
+    --grid-today: "name tag" auto "pct pct" auto "list list" auto "remind remind" auto / auto minmax(0, 1fr);
+  }
+}
+/* tablets: the button at the end of the row */
+@media (min-width: 600px) and (max-width: 1023.98px) {
+  .dw__day {
+    --grid-row: "pct name remind" auto "pct list remind" 1fr / 6rem minmax(0, 1fr) auto;
+    --grid-sale: "pct name tag remind" auto "pct list list remind" 1fr / 6rem auto minmax(0, 1fr) auto;
+    --grid-today: "name tag remind" auto "pct pct pct" auto "list list list" auto / auto minmax(0, 1fr) auto;
+    column-gap: 18px;
+    padding: 14px 18px;
+  }
+  .dw__remind { align-self: center; padding: 0 18px; }
+  .dw__remind .ico { display: block; }
+}
+
+/* ======================================================================== 6. columns, from 1024px */
+@media (min-width: 1024px) {
+  .dw__days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-top: 6px; padding-top: 28px; }
+  .dw__day { --round-tagged: 0 0 var(--r-md) var(--r-md); display: flex; flex-direction: column; padding: 16px 13px 13px; }
+  .dw__name { font-size: min(1.75rem, 19cqi); }
+  /* the tag of today and of the sale day stands on top of its column, like the tab of a folder, over the column's top edge */
+  .dw__tag { position: absolute; left: -1px; right: -1px; bottom: 100%; height: 28px; padding: 6px 5px 0 13px; border: 1px solid var(--d-line); border-bottom: 0; border-radius: var(--r-md) var(--r-md) 0 0; background-color: var(--d-ground); white-space: nowrap; font-size: clamp(13px, 0.8125rem, 13.3cqi); }
+  .dw__pct { margin-top: 12px; font-size: 67cqi; }
+  .dw__pct span { display: block; }
+  .dw__brands { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block: 14px 16px; font-size: min(0.875rem, 15.5cqi); line-height: 1.3; }
+  .dw__store { margin-block: 16px; font-size: 34cqi; line-height: 0.68; }
+  .dw__remind { min-height: 40px; margin-top: auto; padding: 0 6px; font-size: min(0.8125rem, 13.3cqi); }
+}
+@container (max-width: 118px) { .dw__remind .ico { display: none; } }
+/* browsers that cannot measure by the day's width (Safari before 16): plain sizes */
+@supports not (width: 1cqi) {
+  .dw__name, .dw__store { font-size: 1.5rem; }
+  .dw__pct { font-size: 4rem; }
+  @media (min-width: 1024px) {
+    .dw__name { font-size: 1.2rem; }
+    .dw__pct { font-size: min(6.6vw, 6.4rem); }
+    .dw__store { font-size: min(3.2vw, 3rem); }
+    .dw__brands, .dw__remind, .dw__tag { font-size: 0.8125rem; }
+    .dw__remind .ico { display: none; }
+  }
+}
+@media print { /* white words need their black and red, and a day stays on one sheet */
+  .dw__day, .dw__tag, .dk { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .dw__day { break-inside: avoid; }
+}
+
+/* ======================================================================== 7. below the week */
+.dw__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; margin-top: 16px; }
+.dw__next { display: flex; align-items: center; gap: 12px; font: 500 1rem/1.6 var(--font-ui); color: var(--bone-2); }
+.dw__next .ico { width: 26px; height: 26px; color: var(--bone); }
+.dw__next strong { font-weight: 600; color: var(--bone); }
+/* the rule in words ("first and third Saturday") gives way to the date, and nobody should see the one turn into the other.
+   If the script never comes, the words show after two seconds */
+html.js:not([data-a11y-motion]) [data-next-sale]:not([data-set]) { visibility: hidden; animation: dw-words 0s linear 2s forwards; }
+@keyframes dw-words { to { visibility: visible; } }
+@media (max-width: 767.98px) {
+  .dw__next { align-items: flex-start; }
+  .dw__go { width: 100%; }
+  .dw__go .btn { flex: 1 1 16.5rem; } /* the line is full: both in it where both fit, else one under the other */
+}
+
+/* ======================================================================== 8. the strip with today's deal
+   One line at every width: where the long words do not fit it says the short ones, and its letters never outgrow the
+   screen. It measures itself in rem, so with larger text it changes over sooner */
+.deal-strip { container: strip / inline-size; border-bottom: 1px solid var(--ink-4); background-color: var(--ink-2); color: var(--bone); }
+.deal-strip__a { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 45px; padding: 0 var(--gutter); font: 500 min(0.875rem, 4.7cqi)/1.3 var(--font-ui); color: inherit; text-decoration: none; white-space: nowrap; }
+.deal-strip__t, .deal-strip__l { display: none; }
+.deal-strip b { font-weight: 600; }
+.deal-strip .dk { margin-inline: 2px; }
+.deal-strip .ico { width: 18px; height: 18px; color: var(--sun); transition: transform var(--t-med) var(--ease-out); }
+html:not([data-dow]) .deal-strip__any, html[data-storewide] .deal-strip__sale,
+html[data-dow="0"]:not([data-storewide]) .deal-strip__day[data-day="0"], html[data-dow="1"]:not([data-storewide]) .deal-strip__day[data-day="1"],
+html[data-dow="2"]:not([data-storewide]) .deal-strip__day[data-day="2"], html[data-dow="3"]:not([data-storewide]) .deal-strip__day[data-day="3"],
+html[data-dow="4"]:not([data-storewide]) .deal-strip__day[data-day="4"], html[data-dow="5"]:not([data-storewide]) .deal-strip__day[data-day="5"],
+html[data-dow="6"]:not([data-storewide]) .deal-strip__day[data-day="6"] { display: block; }
+/* "Sample" stands by every number whose line names no brand. The line for every day has none: its range is no sample */
+.deal-strip__tag { padding: 3px 8px; border: 1px solid var(--ink-5); border-radius: var(--r-pill); font-size: max(0.93em, 13px); line-height: 1.15; color: var(--bone-3); }
+html:not([data-dow]) .deal-strip__tag { display: none; }
+/* where the line gets tight for it the arrow goes first, then the word "Today:", which is still read out; never the tag.
+   At each of these widths 6px or more stay free, for letters that come out a little wider elsewhere */
+@container strip (max-width: 20.5rem) { .deal-strip--sample .ico { display: none; } }
+@container strip (max-width: 23.8rem) { html[data-storewide] .deal-strip--sample .ico { display: none; } }
+@container strip (max-width: 21.9rem) { .deal-strip--sample .deal-strip__sale b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@container strip (min-width: 48rem) {
+  .deal-strip__a { gap: 12px; font-size: 0.9375rem; }
+  .deal-strip__l { display: inline; }
+  .deal-strip__s, html[data-dow]:not([data-storewide]) .deal-strip__tag { display: none; }
+}
+.deal-strip__a:focus-visible { outline-offset: -4px; }
+@media (hover: hover) {
+  .deal-strip__a:hover { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+  .deal-strip__a:hover .ico { transform: translateX(4px); }
+}
+
+/* ======================================================================== 9. the menu's banner
+   Two slides before the black ones of menu.css: today's deals on white with the picture cut in at a slant, the store-wide
+   sale on red with the picture as light on it. Their colours are the same in both looks: the banner stands on black in both */
+.m-slide--week { --s-ground: var(--white); --s-number: var(--ember); --s-ink: var(--sun-ink); --s-go: var(--sun-ink); --s-go-ink: var(--white); --s-go-hover: #2b2b2b; --s-picture: 42%; --s-slant: 15%; }
+.m-slide--storewide { --s-ground: var(--ember); --s-number: var(--white); --s-ink: var(--white); --s-go: var(--white); --s-go-ink: var(--sun-ink); --s-go-hover: #e3e3e3; --s-picture: 44%; --s-at: 50% 58%; --s-fade: 42%; }
+:is(.m-slide--week, .m-slide--storewide) .m-slide__art { background: var(--s-ground); }
+:is(.m-slide--week, .m-slide--storewide) .m-slide__big { justify-self: start; color: var(--s-number); text-shadow: none; }
+:is(.m-slide--week, .m-slide--storewide) .m-slide__what { justify-self: start; color: var(--s-ink); }
+:is(.m-slide--week, .m-slide--storewide) .m-slide__go { background-color: var(--s-go); color: var(--s-go-ink); }
+:is(.m-slide--week, .m-slide--storewide) .m-slide__a:hover .m-slide__go { background-color: var(--s-go-hover); box-shadow: none; }
+:is(.m-slide--week, .m-slide--storewide) .m-slide__a:focus-visible { outline-color: var(--s-ink); }
+.m-slide--week .m-slide__img { width: var(--s-picture); object-position: 50% 52%; transform-origin: 100% 50%; -webkit-mask-image: none; mask-image: none; clip-path: polygon(var(--s-slant) 0, 100% 0, 100% 100%, 0 100%); }
+.m-slide--storewide .m-slide__img { width: var(--s-picture); object-position: var(--s-at); -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0), #000 var(--s-fade)); mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0), #000 var(--s-fade)); mix-blend-mode: screen; filter: grayscale(1) contrast(1.1) brightness(1.2); }
+/* the sale's percentage is a sample until it is confirmed, and its slide says so. Screen readers read this word as well */
+.m-slide--sample .m-slide__big::after { content: "Sample"; display: inline-block; margin-left: 12px; padding: 4px 10px; border: 1px solid currentColor; border-radius: var(--r-pill); font: 600 0.8125rem/1.2 var(--font-ui); letter-spacing: 0; text-transform: none; vertical-align: 0.42em; }
+/* light dots do not show on a white slide: with these two in it, the banner has its dots below it, on black */
+.m-banner:has(.m-slide--week) { margin-bottom: 32px; }
+.m-banner:has(.m-slide--week) .m-dots { bottom: -29px; }
+/* the words and the button keep clear of the picture: it gives way, also when they grow (data-a11y-text, the accessibility
+   panel), down to one of the two jars. The white slide's number keeps its size then: it is the biggest thing there as it is */
+@media (max-width: 1199.98px) {
+  html[data-a11y-text] .m-slide--week { --s-picture: 34%; }
+  html[data-a11y-text] .m-slide--storewide { --s-picture: 36%; }
+}
+@media (max-width: 1023.98px) {
+  .m-slide--week { --s-picture: 35%; --s-slant: 13%; }
+  html[data-a11y-text] .m-slide--week { --s-picture: 26%; }
+  html[data-a11y-text] .m-slide--week .m-slide__what { max-width: 6.9em; } /* "A new deal / every day" */
+  html[data-a11y-text] .m-slide--storewide { --s-picture: 18%; --s-at: 88% 50%; --s-fade: 16%; }
+  .m-banner .m-slide--week .m-slide__big { font-size: 51px; }
+  .m-slide--storewide .m-slide__what { max-width: 7.9em; } /* "The entire store, / twice a month" */
+}
+@media (max-width: 760px) {
+  .m-slide--week { --s-picture: 36%; --s-slant: 22%; }
+  html[data-a11y-text] .m-slide--week { --s-picture: 28%; }
+  .m-slide--week .m-slide__img { object-position: 56% 50%; }
+  .m-banner .m-slide--week .m-slide__big { font-size: clamp(36px, 12vw, 54px); }
+  .m-slide--storewide { --s-picture: 44%; --s-at: 66% 50%; --s-fade: 16%; }
+  html[data-a11y-text] .m-slide--storewide { --s-picture: 27%; --s-at: 76% 50%; }
+  .m-slide--storewide .m-slide__img { top: 9%; } /* the jars stand clear of the tag above them */
+  .m-slide--sample .m-slide__big::after { margin-left: 8px; padding: 3px 8px; }
+  .m-banner:has(.m-slide--week) { margin-bottom: 36px; }
+  .m-banner:has(.m-slide--week) .m-dots { left: 50%; right: auto; bottom: -36px; translate: -50% 0; } /* their 44px end where the categories begin */
+}

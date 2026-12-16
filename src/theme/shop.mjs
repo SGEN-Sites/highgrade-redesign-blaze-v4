@@ -8,9 +8,10 @@
 // Every link goes through href()/linkAttrs(); every form is demoForm(); no inline script is emitted (D6).
 import { page, crumbsHtml, icon, stepper } from './shell.mjs';
 import { esc, escA, linkAttrs, gimg, photo, absUrl, demoForm } from './util.mjs';
+import * as F from './features.mjs';
 import {
   SHOP, DEALS, REWARDS, catPath, money, plural, menuOf, pimg, priceHtml, saleTag, typeTag, row, orderBar,
-  announcement, banner, catTiles, catPills, toolbar, filterPanel, results, dealHref, dealWords, jar,
+  announcement, banner, catTiles, catPills, toolbar, filterPanel, results, dealHref, dealWords, jar, navFeature, samplePrices,
 } from './menu.mjs';
 
 const MED_CARD = '/getting-a-medical-card/';
@@ -69,7 +70,11 @@ const GUIDE = { // line = the one-liner under the category's name
   },
 };
 
-const SAMPLE_NOTE = 'Sample menu. Watermelon Sherbert, Crescendo, their prices and the deals come from the brand mockup. Every other price, all products of a brand called “Sample”, and their THC and CBD numbers are placeholders.';
+// what on the menu is real and what is not. Next to the week's deals it has to say which deals the mockup's are
+function sampleNote(ctx) {
+  const week = F.on(ctx, 'deals') || F.on(ctx, 'dealStrip');
+  return `Sample menu. Watermelon Sherbert, Crescendo, their prices and the deals ${week ? 'on these products ' : ''}come from the brand mockup. ${week && ctx.weekly.sample ? 'The deals of the day and the store-wide sales are samples. ' : ''}Every other price, all products of a brand called “Sample”, and their THC and CBD numbers are placeholders.`;
+}
 
 // ---------- shared pieces ----------
 const crumbLd = (ctx, crumbs) => ({
@@ -109,7 +114,7 @@ const hoursFacts = (s) => `<dl class="s-facts">
 
 // ia.json mega feature cards (Deals) reused as "keep exploring" cards
 function feature(ctx, hrefWanted) {
-  for (const n of ctx.ia.nav) if (n.feature && n.feature.href === hrefWanted) return n.feature;
+  for (const n of ctx.ia.nav) if (n.feature && n.feature.href === hrefWanted) return navFeature(ctx, n.feature);
   return null;
 }
 
@@ -119,6 +124,7 @@ function slides(ctx) {
   const s = ctx.site;
   const art = { 'flower-25': () => gimg('g-hero-bud', { alt: '', cls: 'm-slide__img', sizes: '(max-width: 760px) 90vw, 900px', eager: true }), 'crescendo-10': () => jar(ctx, '(max-width: 760px) 46vw, 330px'), 'prerolls-25': () => gimg('g-prerolls', { alt: '', cls: 'm-slide__img', sizes: '(max-width: 760px) 300px, 412px' }) };
   return [
+    ...F.bannerSlides(ctx),
     ...s.deals.map((d) => ({ cls: d.id, href: dealHref(ctx, d), big: d.big, what: d.what, cta: 'Shop now', art: art[d.id]() })),
     { cls: 'first', href: DEALS + '#first-customer', big: s.firstCustomer.title.replace(/^Get /, ''), what: s.firstCustomer.sub, cta: 'Get the offer', art: gimg('g-gold-dust', { alt: '', cls: 'm-slide__img', sizes: '(max-width: 760px) 100vw, 1360px' }) },
   ];
@@ -129,6 +135,9 @@ function menuPage(ctx) {
   const m = menuOf(ctx);
   const crumbs = [['/', 'Home'], [SHOP, 'Shop']];
   const brands = m.brands.map((b) => `<li id="brand-${escA(b.slug)}"><a class="m-brand"${linkAttrs(SHOP + '?brand=' + b.slug, { 'data-brand-link': b.slug })}><span class="m-brand__n">${esc(b.name)}</span><span class="m-brand__c">${plural(m.products.filter((p) => p.brand === b.slug).length, 'product')}</span></a></li>`).join('');
+  const rows = s.categories.map((c) => row(ctx, { id: c.slug, title: c.plural, line: esc(GUIDE[c.slug].line), all: catPath(c), items: m.inCat(c.slug) }));
+  const lead = F.menuLead(ctx);
+  if (lead) rows.splice(1, 0, lead); // after the first category row
   const main = `
 ${orderBar(ctx)}
 <section class="band band--lit m-top" aria-labelledby="m-menu-h">
@@ -142,18 +151,18 @@ ${catTiles(ctx)}
 
 <div class="band band--void m-main" data-menu data-menu-home>
 <div class="wrap wrap--wide">
-${toolbar()}
+${toolbar()}${F.line(samplePrices(ctx))}
 <a class="m-perks"${linkAttrs(DEALS + '#refer-a-friend')}>${icon('gift')}<span class="m-perks__t">${esc(s.referral.title)}</span><span class="m-perks__go">${esc(s.referral.button)}${icon('arrow')}</span></a>
 ${results(ctx, m.products, { home: true })}
 <div data-sections>
 ${row(ctx, { id: 'recommended', title: 'Recommended', line: 'A first look at every part of the menu.', items: m.featured })}
-${s.categories.map((c) => row(ctx, { id: c.slug, title: c.plural, line: esc(GUIDE[c.slug].line), all: catPath(c), items: m.inCat(c.slug) })).join('\n')}
+${rows.join('\n')}
 <section class="m-sec" aria-labelledby="m-h-brands">
 <header class="m-sec__head"><div class="m-sec__t"><h2 class="m-sec__h" id="m-h-brands">Brands</h2></div></header>
 <ul class="m-brands" role="list">${brands}</ul>
 </section>
 </div>
-<p class="s-note m-note">${esc(SAMPLE_NOTE)}</p>
+<p class="s-note m-note">${esc(sampleNote(ctx))}</p>
 </div>
 </div>
 ${filterPanel(ctx, m.products)}`;
@@ -215,9 +224,9 @@ ${subs.length > 1 ? `<ul class="m-subs" role="list" aria-label="Formats"><li><a 
 
 <div class="band band--void m-main" data-menu>
 <div class="wrap wrap--wide">
-${toolbar({ thc: c.slug !== 'medical' })}
+${toolbar({ thc: c.slug !== 'medical' })}${F.line(samplePrices(ctx))}
 ${results(ctx, prods)}
-<p class="s-note m-note">${esc(SAMPLE_NOTE)}</p>
+<p class="s-note m-note">${esc(sampleNote(ctx))}</p>
 </div>
 </div>
 ${filterPanel(ctx, prods, { cat: c })}
@@ -296,7 +305,7 @@ ${p.profile.length || p.type ? `<div class="m-prod__facts">${p.profile.length ? 
 <p class="m-prod__desc">${esc(p.desc)}</p>
 <div class="m-buy" data-buy data-price="${p.price}">
 <p class="m-buy__price">${priceHtml(p)} <span class="m-buy__unit">${esc(p.unit)}</span></p>
-${deal ? `<p class="m-buy__deal">${icon('tag')}${esc(dealWords(ctx, deal))}</p>` : ''}
+${deal ? `<p class="m-buy__deal">${icon('tag')}${esc(dealWords(ctx, deal))}</p>` : ''}${F.line(samplePrices(ctx))}
 <div class="m-buy__row">${stepper('m-step--lg', 'Quantity')}<button class="btn btn--sun m-buy__add" type="button" data-add="${escA(p.id)}" data-name="${escA(p.name)}">${icon('cart')}<span data-add-label>Add to cart</span></button></div>
 <p class="m-buy__sum" data-buy-sum role="status">1 unit x ${money(p.price)} = ${money(p.price)}</p>
 </div>
@@ -328,24 +337,31 @@ function dealsPage(ctx) {
   const ref = s.referral;
   if (!ref.offer) throw new Error('deals: site.json referral.offer is missing');
   const refOffer = ref.offer;
+  // the week's deals come first while they are on: the five older offers then stand under "More offers", above the two
+  // forms that the last two of them lead to, and the top keeps its title and one line
+  const week = F.on(ctx, 'deals');
   const ART_SIZES = '(max-width: 760px) 46vw, (max-width: 1199px) 50vw, 260px';
-  const pic = (id) => gimg(id, { alt: '', cls: 'm-deal__img', sizes: ART_SIZES, eager: true });
-  const art = { 'flower-25': () => pic('g-bud-key'), 'crescendo-10': () => jar(ctx, ART_SIZES, true), 'prerolls-25': () => pic('g-prerolls') };
+  const pic = (id) => gimg(id, { alt: '', cls: 'm-deal__img', sizes: ART_SIZES, eager: !week });
+  const art = { 'flower-25': () => pic('g-bud-key'), 'crescendo-10': () => jar(ctx, ART_SIZES, !week), 'prerolls-25': () => pic('g-prerolls') };
   // every deal card shares one look (operator, 2026-10-30)
-  const dealCard = ({ href, pict, kind, title, go }) => `<li><a class="m-deal"${linkAttrs(href)}><span class="m-deal__art" aria-hidden="true">${pict}</span><span class="m-deal__k">${esc(kind)}</span><span class="m-deal__t">${esc(title)}</span><span class="m-deal__go">${esc(go)}${icon('arrow')}</span></a></li>`;
+  const dealCard = ({ href, pict, kind, title, go }, i) => `<li${week ? ` data-reveal style="--i:${i}"` : ''}><a class="m-deal"${linkAttrs(href)}><span class="m-deal__art" aria-hidden="true">${pict}</span><span class="m-deal__k">${esc(kind)}</span><span class="m-deal__t">${esc(title)}</span><span class="m-deal__go">${esc(go)}${icon('arrow')}</span></a></li>`;
   const cards = [
-    ...s.deals.map((d) => dealCard({ href: dealHref(ctx, d), pict: art[d.id](), kind: 'Menu deal', title: `${d.big} ${d.what}`, go: 'Shop now' })),
-    dealCard({ href: DEALS + '#first-customer', pict: pic('g-gold-dust'), kind: fc.sub, title: fc.title, go: 'Get the offer' }),
-    dealCard({ href: DEALS + '#refer-a-friend', pict: pic('g-jars'), kind: 'Refer a friend', title: refOffer, go: ref.button }),
-  ].join('\n');
+    ...s.deals.map((d) => ({ href: dealHref(ctx, d), pict: art[d.id](), kind: 'Menu deal', title: `${d.big} ${d.what}`, go: 'Shop now' })),
+    { href: DEALS + '#first-customer', pict: pic('g-gold-dust'), kind: fc.sub, title: fc.title, go: 'Get the offer' },
+    { href: DEALS + '#refer-a-friend', pict: pic('g-jars'), kind: 'Refer a friend', title: refOffer, go: ref.button },
+  ].map(dealCard).join('\n');
+  const cardsHtml = `<ul class="m-deals" role="list">
+${cards}
+</ul>
+<p class="s-note m-note">Deals as shown in the brand mockup.</p>`;
   // the two offers with their forms (CLIENT, 2026-12-09: deals, not rewards), in the look the home page's Rewards pair
-  // had: sun and rose glass over the night plants. The cards above link here; so does every "Refer a friend" link.
+  // had: sun and rose glass over the night plants. The deal cards link here; so does every "Refer a friend" link.
   // Both cards are link targets, so they reveal with "fade" (no rise): a rising card would end up under the header.
   const offersHtml = `<section class="band band--rose s-offers" aria-labelledby="s-offers-h">
 <div class="band__clip" aria-hidden="true">${photo(ctx, 'plants-night.webp', { alt: '', cls: 'band__bg s-offers__ground', sizes: '100vw' })}<span class="band__veil s-offers__veil"></span></div>
 <div class="wrap wrap--wide">
-<header class="s-band-head" data-reveal><p class="kicker">Deals</p><h2 class="display" id="s-offers-h">More <span class="accent">offers</span></h2></header>
-<div class="s-offers__grid">
+<header class="s-band-head" data-reveal><p class="kicker">Deals</p><h2 class="display" id="s-offers-h">More <span class="accent">offers</span></h2></header>${week ? '\n' + cardsHtml : ''}
+<div class="s-offers__grid${week ? ' m-sec' : ''}">
 <article class="s-offer s-offer--first glass glass--sun glass--lit" id="first-customer" aria-labelledby="s-first-h" data-reveal="fade">
 <span class="s-offer__ico" aria-hidden="true">${icon('user')}</span>
 <p class="kicker">${esc(fc.sub)}</p>
@@ -371,24 +387,22 @@ ${orderBar(ctx)}
 ${catPills(ctx, 'deals')}
 <a class="m-back"${linkAttrs(SHOP)}>${icon('back')}Back to the menu</a>
 <h1 class="display m-top__h" id="m-deals-h">Deals</h1>
-<p class="m-top__line">Deals on the ${esc(s.name)} menu, plus the first-customer and refer-a-friend offers.</p>
-<ul class="m-deals" role="list">
-${cards}
-</ul>
-<p class="s-note m-note">Deals as shown in the brand mockup.</p>
+<p class="m-top__line">${week ? 'A new deal every day, store-wide sale days, and the offers on the menu.' : `Deals on the ${esc(s.name)} menu, plus the first-customer and refer-a-friend offers.`}</p>${week ? '' : '\n' + cardsHtml}
 </div>
 </section>
-
+${F.line(F.dealsWeek(ctx))}
 ${offersHtml}
 
 <div class="band band--void m-main m-main--more">
 <div class="wrap wrap--wide">
-${row(ctx, { id: 'on-sale', title: 'On sale', line: plural(onSale.length, 'product') + ' with a deal on them.', all: SHOP + '?sale=1', allOf: 'products on sale', items: mix })}
-<p class="s-note m-note">${esc(SAMPLE_NOTE)}</p>
+${row(ctx, { id: 'on-sale', title: 'On sale', line: plural(onSale.length, 'product') + ' with a deal on them.', note: samplePrices(ctx), all: SHOP + '?sale=1', allOf: 'products on sale', items: mix })}
+<p class="s-note m-note">${esc(sampleNote(ctx))}</p>
 </div>
 </div>`;
 
-  const description = `${s.name} deals: ${joinList(s.deals.map((d) => dealWords(ctx, d)))}. Plus ${fc.title.replace(/^Get /, '')} for first customers, and ${ref.title.charAt(0).toLowerCase() + ref.title.slice(1)}.`;
+  const description = week
+    ? `${s.name} deals: a new deal every day, ${ctx.weekly.range} selected brands, and store-wide sale days. Plus ${fc.title.replace(/^Get /, '')} for first customers.`
+    : `${s.name} deals: ${joinList(s.deals.map((d) => dealWords(ctx, d)))}. Plus ${fc.title.replace(/^Get /, '')} for first customers, and ${ref.title.charAt(0).toLowerCase() + ref.title.slice(1)}.`;
   return out(ctx, { path, name: 'Deals', description, main, crumbs, bodyClass: 'm-page m-page--deals' });
 }
 
@@ -419,8 +433,8 @@ ${demoForm({ id: 'join', fields: rs.fields, button: rs.button, cls: 's-form' })}
 </div>
 <div class="s-rhero__cut protrude" aria-hidden="true"><div data-depth="0.06">${gimg('g-leaf-cut', { alt: '', cls: 's-rhero__leaf screen', sizes: '(max-width: 760px) 84px, (min-width: 1024px) 300px, 34vw' })}</div></div>
 </section>
-
-<section class="band band--void s-more s-after-cut" aria-labelledby="s-rmore-h">
+${F.line(F.rewardsBands(ctx))}
+<section class="band band--void s-more${F.on(ctx, 'rewards') ? '' : ' s-after-cut'}" aria-labelledby="s-rmore-h">
 <div class="wrap wrap--wide">
 <header class="s-band-head" data-reveal><p class="kicker">Keep exploring</p><h2 class="display" id="s-rmore-h">Deals &amp; the <span class="accent">menu</span></h2></header>
 <p class="btn-row"><a class="btn btn--sun"${linkAttrs(DEALS)}>Deals ${arrow()}</a><a class="btn btn--glass"${linkAttrs(SHOP)}>Shop</a><a class="btn btn--ghost"${linkAttrs(CONTACT)}>Contact and pick-up</a></p>

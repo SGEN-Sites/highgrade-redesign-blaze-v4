@@ -1,8 +1,10 @@
 /* paper-reading.css - the pages people read, on white: contact, FAQ, getting a medical card, the state laws, the legal
    pages and the site map. Linked after paper.css, only in the black and white look. The white tokens of paper.css turn
    the text, the cards and the icons over by themselves; this file holds what pages.css, hubs.css and components.css
-   draw in fixed light colours that only show on black. Colours only: nothing here changes a size or a position.
-     1 hero cut-outs on phones   2 cards on their way in   3 FAQ   4 facts and state cards   5 legal text   6 site map */
+   draw in fixed light colours that only show on black. Colours only, but for the rows of the site map (6) and the arrow
+   of a source link (7): nothing else here changes a size or a position.
+     1 hero cut-outs on phones   2 cards on their way in   3 FAQ   4 facts and state cards   5 legal text   6 site map
+     7 source links */
 
 /* ======================================================================== 1. hero cut-outs on phones (about, blog, events, FAQ) */
 /* the product at the foot of these black heroes stands partly on the white section below, where paper.css gives it the
@@ -44,3 +46,22 @@
 .band--paper .d-sm__list a:is(:hover, :focus-visible) { border-bottom-color: var(--sun); }
 /* the page you are on: graphite next to the black links, as it is platinum next to the cream ones on black */
 .band--paper .d-sm__list a[aria-current="page"] { color: var(--accent-word); }
+/* cards of one row are equally tall, and what is left for the last row fills it: two halves after rows of three, one whole
+   card after rows of two */
+.d-sm__grid { align-items: stretch; }
+@media (min-width: 721px) and (max-width: 1023.98px) {
+  .d-sm__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .d-sm__group:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) {
+  .d-sm__grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .d-sm__group { grid-column: span 2; }
+  .d-sm__group:is(:nth-child(3n+1):nth-last-child(2), :nth-child(3n+2):last-child) { grid-column: span 3; }
+  .d-sm__group:nth-child(3n+1):last-child { grid-column: 1 / -1; }
+}
+
+/* ======================================================================== 7. source links */
+/* the arrow stands right after the last word, on its line. base.css makes every drawing a block, and a block inside a line
+   of text gets a line of its own */
+.p-src__link { white-space: nowrap; }
+.p-src__ico { display: inline-block; }

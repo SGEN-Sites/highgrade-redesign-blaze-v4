@@ -1,12 +1,14 @@
 /* paper-menu.css - the demo menu on white: what menu.css and shop.css draw on the white sections of /shop/, the
    category pages, /deals/ and /rewards/, the "More ..." row under a product, and everything inside the side panels,
    which open white on every page. The head of those pages (pick-up bar, deals notice, banner, categories) stays black.
-   Colour only: sizes, spaces, fonts and words are menu.css's, so every page is exactly as long as the dark one. The
-   one thing that moves is the leaf on /rewards/ (7); a few links lie in front of their heading, in the same place (10).
+   Colour only: sizes, spaces, fonts and words are menu.css's. The one thing that moves is the leaf on /rewards/, and on
+   phones its room under the form goes (7); a few links lie in front of their heading, in the same place (10). What came
+   with the week's deals has its place here too: the line about the prices (11) and the offers on /deals/ (12).
    Edges come in three strengths: a card or a divider gets the hairline (--ink-4), anything you press or type in gets
    --ink-5 (3.5:1), and what you point at or have chosen turns black (--sun).
      1 counts   2 Sort and Filter   3 refer a friend   4 cards, rows and brands   5 empty list   6 category extras
-     7 rewards   8 panels: frame, filter, cart, search, enlarged picture   9 phones   10 links above a heading */
+     7 rewards   8 panels: frame, filter, cart, search, enlarged picture   9 phones   10 links above a heading
+     11 the line about the prices   12 "More offers" on /deals/ */
 
 /* ======================================================================== 1. counts on buttons (cart, filters) */
 /* still rose with dark digits; --sun-ink, their colour on black, is white here */
@@ -52,8 +54,13 @@
    blend with. The scroll drift may lift the leaf, never push it over the edge. */
 .s-rhero__cut { bottom: 0; mix-blend-mode: screen; }
 .s-rhero__cut [data-depth] { transform: translate3d(0, min(0px, var(--py, 0px)), 0); }
-/* tablets: it stands beside the Sign-up button, under the form's last field, so it keeps its smallest size there */
-@media (min-width: 761px) and (max-width: 1023px) { .s-rhero__cut { width: 110px; } }
+/* up to 1023px the form and its button are as wide as the page. The leaf stands at the top then, in the free space beside
+   the title, clear of the words and the form; on phones the room it had under the form goes */
+@media (max-width: 1023px) { .s-rhero__cut { top: 18px; bottom: auto; width: 152px; } }
+@media (max-width: 760px) {
+  .s-rhero__cut { top: 12px; width: 96px; }
+  .s-rhero { padding-bottom: 44px; }
+}
 
 /* ======================================================================== 8. panels */
 .m-panel { border-color: var(--ink-4); box-shadow: 0 0 60px rgba(0, 0, 0, 0.34); }
@@ -99,3 +106,31 @@
 /* the breadcrumbs, "Back to the menu" and a product's brand link lay under the text box of the heading that follows,
    which took the mouse: in the same place, they lie in front of it */
 .m-top :is(.crumbs, .m-back), .m-prod__brand { position: relative; z-index: 1; }
+
+/* ======================================================================== 11. the line about the prices
+   "Sample prices: ..." (samplePrices in menu.mjs), in the look of the site's other notes. Where it takes two lines the
+   second starts under the words, not under the dot, and both are about as long */
+.m-sample { padding-left: 14px; text-indent: -14px; text-wrap: balance; }
+.m-buy .m-sample { margin-top: 10px; }
+.m-cart__sum:has(+ .m-sample) { margin-bottom: 4px; }
+.m-panel .m-sample { margin: 0 0 14px; }
+.m-sec > .m-sample { margin: -4px 0 16px; }
+/* above a list: on phones its first line, as Sort and Filter float there; on wider screens at the far end of the line of
+   Sort and Filter, so the products stay where they were */
+.m-main > .wrap > .m-sample { margin: 0 0 12px; }
+@media (min-width: 760.02px) {
+  .m-main > .wrap:has(> .m-sample) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .m-main > .wrap:has(> .m-sample) > * { grid-column: 1 / -1; min-width: 0; }
+  .m-main > .wrap:has(> .m-sample) > .m-bar { grid-area: 1 / 1; }
+  .m-main > .wrap:has(> .m-sample) > .m-sample { grid-area: 1 / 2; place-self: center end; margin: 0 0 0 24px; }
+}
+
+/* ======================================================================== 12. "More offers" on /deals/
+   the five deal cards stand above the two forms here; their note belongs to the cards, so it keeps close to them */
+.s-offers .m-note { margin-top: 16px; }
+/* a card is never wider than its column: on the narrowest phones its longest word, Crescendo, pushed it 14px past the edge
+   of the others. The words take their size from the card where they would not fit (at 375px and up they are as they were) */
+.m-deals > li { grid-template-columns: minmax(0, 1fr); }
+.m-deal { container-type: inline-size; }
+.m-deal__t { font-size: min(1.75rem, 17.6cqi); }
+@media (max-width: 760px) { .m-deal__t { font-size: min(1.5rem, 17.6cqi); } }

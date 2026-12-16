@@ -1,0 +1,9 @@
+{
+  "_note": "SAMPLE DATA for the calendar on /events/. A vendor day is a brand with a table in the store. The store-wide sale days come from weekly-deals.json (storewide.rule). No real event is known yet, so the brands are called Sample and `note` is shown under the calendar. rule: the nth weekday of every month; weekday: 0 Sunday ... 6 Saturday.",
+  "sample": true,
+  "note": "Sample events: the dates, times, brands and percentages are placeholders until High Grade confirms them.",
+  "vendorDays": [
+    { "id": "vendor-1", "title": "Vendor day: Sample Farms", "time": "3 PM - 6 PM", "line": "The brand has a table in the store: meet the team and ask about the flower.", "rule": [{ "nth": 2, "weekday": 5 }] },
+    { "id": "vendor-2", "title": "Vendor day: Sample Extracts", "time": "4 PM - 7 PM", "line": "The brand has a table in the store: see the new concentrates.", "rule": [{ "nth": 4, "weekday": 4 }] }
+  ]
+}

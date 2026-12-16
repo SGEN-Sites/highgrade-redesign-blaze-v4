@@ -20,5 +20,10 @@ export function loadAll() {
   // git keeps no empty folders, so a fresh clone has no src/content/pages until a captured page is added
   if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) content[f.replace(/\.json$/, '')] = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   const menu = readJson('src/content/menu.json');
-  return { site, ia, images, content, menu };
+  // V4's switchable additions and their data (features.mjs)
+  const features = readJson('src/content/features.json', {});
+  const weekly = readJson('src/content/weekly-deals.json', {});
+  const eventsData = readJson('src/content/events.json', {});
+  const rewards = readJson('src/content/rewards.json', {});
+  return { site, ia, images, content, menu, features, weekly, eventsData, rewards };
 }

@@ -20,7 +20,7 @@ const norm = (p) => {
 
 function groupOf(p) {
   if (p === '/' || p === '/shop/' || p.startsWith('/shop/')) return 'Shop';
-  if (p === '/deals/' || p === '/rewards/' || p.startsWith('/rewards/')) return 'Deals & rewards';
+  if (p === '/deals/' || p === '/rewards/' || p.startsWith('/rewards/') || p === '/my-account/') return 'Deals & rewards';
   if (/^\/(about-us|events|careers|contact)\//.test(p)) return 'Company';
   if (/^\/(terms-and-conditions|privacy-policy|disclaimer|site-map)\//.test(p)) return 'Legal';
   return 'Resources';
@@ -28,7 +28,7 @@ function groupOf(p) {
 
 // preferred order inside a group (anything not listed follows in path order)
 const ORDER = ['/', '/shop/', '/shop/flower/', '/shop/pre-rolls/', '/shop/vapes/', '/shop/concentrates/', '/shop/medical/',
-  '/deals/', '/rewards/',
+  '/deals/', '/rewards/', '/my-account/',
   '/getting-a-medical-card/', '/cannabis-laws-by-state/', '/cannabis-laws-by-state/california/', '/faq/', '/blog/',
   '/about-us/', '/events/', '/careers/', '/contact/',
   '/terms-and-conditions/', '/privacy-policy/', '/disclaimer/', '/site-map/'];

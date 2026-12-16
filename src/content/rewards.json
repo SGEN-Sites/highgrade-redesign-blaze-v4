@@ -1,0 +1,17 @@
+{
+  "_note": "SAMPLE DATA for /rewards/ and the sample on /my-account/. The program will run in Blaze, where the store sets points per dollar, what points are worth, and when they expire. None of that is known yet, so every number here is a placeholder and `note` is shown wherever they are.",
+  "sample": true,
+  "note": "Sample numbers: points and rewards are placeholders until High Grade sets its program.",
+  "earn": { "points": 1, "per": "$1", "line": "Earn 1 point for every $1 you spend." },
+  "rewards": [
+    { "points": 100, "get": "$5 off", "line": "any order" },
+    { "points": 250, "get": "$15 off", "line": "any order" },
+    { "points": 500, "get": "$35 off", "line": "any order" },
+    { "points": 1000, "get": "$80 off", "line": "any order" }
+  ],
+  "member": { "name": "Sample member", "points": 320, "since": "November 2026", "orders": [
+    { "date": "Dec 12", "items": "Sample Farms flower 3.5g, Sample Rolls pre-roll", "total": "$52.00", "points": 52 },
+    { "date": "Dec 5", "items": "Sample Extracts live resin 1g", "total": "$44.00", "points": 44 },
+    { "date": "Nov 28", "items": "Sample Vapes cartridge 1g", "total": "$48.00", "points": 48 }
+  ] }
+}

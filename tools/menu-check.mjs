@@ -3,11 +3,14 @@
 // with prices, counts and orders worked out here from src/content/menu.json and site.json (not with menu.mjs's own sums).
 //   node tools/serve.mjs --root dist --port 8080 --not-found 404.html      (in another terminal)
 //   node tools/menu-check.mjs --base http://127.0.0.1:8080                 (add the path prefix for a preview copy)
+// V4's additions to the page follow their switches (src/content/features.json, tools/features-on.mjs); a build made with
+// --feature-off <name,name> or --features-off is checked with the same option.
 // Prints one line per check and exits 1 when any of them failed or a script error was logged.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, sleep } from './cdp.mjs';
+import { featuresOn } from './features-on.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -16,6 +19,8 @@ if (!args.includes('--base') || !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(B
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'src/content', f), 'utf8'));
 const site = read('site.json');
 const menu = read('menu.json');
+const weekly = read('weekly-deals.json');
+const on = featuresOn(args); // V4's switchable additions: the banner's first slides, the offer between two rows
 
 // ---------- what the menu must show ----------
 const usd = (n) => '$' + n.toFixed(2);
@@ -46,8 +51,9 @@ b.on((m) => {
   if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text + ' ' + (m.params.entry.url || ''));
 });
 await pg.send('Log.enable');
-// past the 21+ gate, and a cookie choice made, so the cookie bar stays out of the menu checks
-await pg.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('highgrade-age-ok','1');localStorage.setItem(" + JSON.stringify(site.cookieKey) + ",'all')}catch(e){}" });
+// past the 21+ gate, a cookie choice made and the rewards sign-up seen, so neither the cookie bar nor the sign-up that opens
+// once per visit is in the way of the menu checks
+await pg.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('highgrade-age-ok','1');sessionStorage.setItem('highgrade-blaze-v4-rewards-popup','seen');localStorage.setItem(" + JSON.stringify(site.cookieKey) + ",'all')}catch(e){}" });
 let bad = 0, done = 0;
 const same = (a, c) => JSON.stringify(a) === JSON.stringify(c);
 const ok = (name, got, want) => { done++; const good = same(got, want); if (!good) bad++; console.log((good ? 'ok    ' : 'FAIL  ') + name + (good ? '' : `\n        got  ${JSON.stringify(got)}\n        want ${JSON.stringify(want)}`)); };
@@ -224,12 +230,25 @@ try {
 
   // ---------- banner and rows ----------
   await at('/shop/');
+  // the offers in order: V4's week of deals and its store-wide sale lead, then the mockup's three deals and its first-customer offer
+  const offers = [
+    // the sale's dates are in the calendar on /events/; without the calendar, in the week on /deals/
+    ...(on('deals') ? [[weekly.range.toUpperCase(), 'A new deal every day', '/deals/#this-week'], [weekly.storewide.percent + '% OFF', 'The entire store, twice a month', on('events') ? '/events/' : '/deals/#this-week']] : []),
+    ...site.deals.map((d) => [d.big, d.what]), [site.firstCustomer.title.replace(/^Get /, ''), site.firstCustomer.sub, '/deals/#first-customer'],
+  ];
+  const slides = await pg.eval("[...document.querySelectorAll('.m-slide__a')].map((a)=>[a.querySelector('.m-slide__big').textContent,a.querySelector('.m-slide__what').textContent,new URL(a.href).pathname+new URL(a.href).hash])");
+  ok(`the banner's ${offers.length} offers, in order`, slides.map(([big, what, to], i) => [big, what, ...(offers[i] && offers[i][2] ? [to.replace(new URL(BASE + '/').pathname.replace(/\/$/, ''), '')] : [])]), offers);
+  // V4: the first-customer offer stands between the first category row and the second, and is no product row itself
+  ok('the rows, and where the first-customer offer stands', await pg.eval("[...document.querySelector('[data-sections]').children].map((x)=>x.id||x.className.split(' ')[0])"),
+    ['recommended', ...site.categories.flatMap((c, i) => [c.slug, ...(i === 0 && on('leadMagnets') ? ['m-lead'] : [])]), 'm-sec']);
+  ok('and it holds no product', await pg.eval("document.querySelectorAll('.m-lead [data-p],.m-lead [data-add]').length"), 0);
+  const last = offers.length - 1;
   const dot = "[...document.querySelectorAll('.m-dot')].findIndex((d)=>d.hasAttribute('aria-current'))";
   ok('the banner starts at offer 1 without a "previous" arrow', [await pg.eval(dot), await shown('[data-banner-go="-1"]')], [0, false]);
   await click('[data-banner-go="1"]'); await sleep(700);
   ok('its arrow goes to offer 2', [await pg.eval(dot), await shown('[data-banner-go="-1"]')], [1, true]);
-  await click('[data-slide-to="3"]'); await sleep(900);
-  ok('its last dot goes to the last offer', [await pg.eval(dot), await shown('[data-banner-go="1"]')], [3, false]);
+  await click(`[data-slide-to="${last}"]`); await sleep(900);
+  ok('its last dot goes to the last offer', [await pg.eval("document.querySelectorAll('.m-dot').length"), await pg.eval(dot), await shown('[data-banner-go="1"]')], [offers.length, last, false]);
   await click('#flower [data-row-go="1"]'); await sleep(900);
   ok('a row moves by the cards in view', [await pg.eval("(()=>{const l=document.querySelector('#flower [data-row-list]');return Math.round(l.scrollLeft/(l.children[1].offsetLeft-l.children[0].offsetLeft))})()"), await shown('#flower [data-row-go="-1"]'), await shown('#flower [data-row-go="1"]')], [6, true, false]);
 
@@ -240,6 +259,8 @@ try {
   ok('three of them', await text('[data-buy-sum]'), '3 units x $54.00 = $162.00');
   await click('[data-buy] [data-add]');
   ok('into the cart', await text('.header-tool--cart [data-cart-count]'), '3');
+  // the message "Added to cart" stands on the zoom button at 1440x900 for 3 seconds: a click goes through it
+  ok('the message is up', await shown('.toast'), true);
   await click('[data-open="m-zoom"]');
   ok('the picture opens', await open('m-zoom'), true);
   await key('Escape');

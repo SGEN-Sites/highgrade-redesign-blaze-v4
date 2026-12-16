@@ -1,12 +1,12 @@
 /* paper-home.css - the home page "/" in black and white: its three white sections, "Shop by category", "Flowers" and
-   "Guides". Linked after paper.css and built on its white tokens. Colour only, with one exception on tablets (8): sizes,
-   gaps and positions stay those of home.css and components.css. The hero, hours, brands, deals and sign-up stay black
-   and have no rule here.
+   "Guides". Linked after paper.css and built on its white tokens. Colour only, with two exceptions (8, 9): all other sizes,
+   gaps and positions stay those of home.css and components.css. The hero, hours, brands, deals and sign-up stay black;
+   the hero has one rule here (9), the others none.
    Edges follow the rest of the white look: a card gets the hairline (--ink-4), something you press --ink-5, and what
    you point at turns black (--sun).
      1 photo tiles and cards   2 the Flowers banner   3 product cards (.pcard)   4 "View all flowers"
      5 lifted cards   6 scrolling in   7 smaller shadows where cards sit close together
-     8 the Flowers row on tablets */
+     8 the Flowers row on tablets   9 the hero's products on wide phones */
 
 /* ======================================================================== 1. photo tiles and cards (.h-cat, .h-guide)
    Black on white with one clean edge. On a black page the key light draws a platinum line along the top-left edge of a
@@ -72,4 +72,12 @@
    the difference. Where a third is enough, this comes to the same three equal columns as in home.css. */
 @media (min-width: 768px) {
   .band--paper .h-flowers__row { grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 1fr) minmax(0, 1fr); }
+}
+
+/* ======================================================================== 9. the hero's products on wide phones
+   The two buttons above them are as wide as the screen (paper.css 6), and the products kept growing with it: from about
+   480px on they stood on "Store pick-up". They stop 12px under it. */
+@media (max-width: 720px) {
+  .h-hero__prod--a { width: min(44vw, 196px); }
+  .h-hero__prod--b { width: min(34vw, 151px); }
 }

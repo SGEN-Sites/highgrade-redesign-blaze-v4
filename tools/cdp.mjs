@@ -39,12 +39,12 @@ export function networkGuard(extraArgs = [], env = process.env) {
   try { return guardArgs(extraArgs, env); } catch (err) { console.error('[network guard] ' + err.message); process.exit(2); }
 }
 
-export async function launch({ port = 0, userDataDir, extraArgs = [] } = {}) {
+export async function launch({ port = 0, userDataDir, extraArgs = [], scrollbars = false } = {}) {
   const guard = networkGuard(extraArgs);
   userDataDir = userDataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'srcdp-'));
   const proc = spawn(CHROME, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${userDataDir}`,
-    '--hide-scrollbars', '--force-device-scale-factor=1', '--no-first-run', '--no-default-browser-check',
+    ...(scrollbars ? [] : ['--hide-scrollbars']), '--force-device-scale-factor=1', '--no-first-run', '--no-default-browser-check',
     '--autoplay-policy=no-user-gesture-required', '--mute-audio', ...extraArgs, ...guard,
   ], { stdio: 'ignore', detached: false });
   // port 0: Chrome picks a free port and writes it to <userDataDir>/DevToolsActivePort, so
@@ -54,12 +54,14 @@ export async function launch({ port = 0, userDataDir, extraArgs = [] } = {}) {
     try {
       let p = port;
       if (!p) { const f = path.join(userDataDir, 'DevToolsActivePort'); if (!fs.existsSync(f)) throw new Error('no port yet'); p = Number(fs.readFileSync(f, 'utf8').trim().split(/\s+/)[0]); }
-      ver = await (await fetch(`http://127.0.0.1:${p}/json/version`)).json(); break;
+      ver = await (await fetch(`http://127.0.0.1:${p}/json/version`, { signal: AbortSignal.timeout(3000) })).json(); break;
     } catch { await sleep(150); }
   }
-  if (!ver) throw new Error('chrome did not start');
-  const b = new Browser(ver.webSocketDebuggerUrl, proc);
-  await b.open();
+  const b = new Browser(ver && ver.webSocketDebuggerUrl, proc);
+  try {
+    if (!ver) throw new Error('chrome did not start');
+    await b.open();
+  } catch (e) { await b.end(); throw e; }
   return b;
 }
 
@@ -67,11 +69,16 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class Browser {
   constructor(url, proc) { this.url = url; this.proc = proc; this.id = 0; this.pending = new Map(); this.listeners = []; }
-  open() {
+  // Every wait for the browser has an end. Waiting for ever would leave a check, and the publish gate with it, without a
+  // result: a browser that has gone, or does not answer, is a failure
+  open(limit = 15000) {
     return new Promise((res, rej) => {
+      const late = setTimeout(() => rej(new Error(`no connection to the browser in ${limit / 1000} s`)), limit);
       this.ws = new WebSocket(this.url);
-      this.ws.onopen = () => res();
-      this.ws.onerror = (e) => rej(e);
+      this.ws.onopen = () => { clearTimeout(late); res(); };
+      this.ws.onerror = (e) => { clearTimeout(late); rej(e); };
+      // gone: what waits for it fails now, and every later call at once
+      this.ws.onclose = () => { clearTimeout(late); this.gone = new Error('the browser closed the connection'); rej(this.gone); for (const w of [...this.pending.values()]) w.rej(this.gone); this.pending.clear(); };
       this.ws.onmessage = (m) => {
         const msg = JSON.parse(m.data);
         if (msg.id && this.pending.has(msg.id)) {
@@ -81,9 +88,15 @@ class Browser {
       };
     });
   }
-  send(method, params = {}, sessionId) {
+  // a call that gets no answer within `limit` ms fails as well (a page that hangs while the connection stands)
+  send(method, params = {}, sessionId, limit = 120000) {
+    if (this.gone) return Promise.reject(this.gone);
     const id = ++this.id;
-    const p = new Promise((res, rej) => this.pending.set(id, { res, rej }));
+    const p = new Promise((res, rej) => {
+      const late = setTimeout(() => { this.pending.delete(id); rej(new Error(`no answer to ${method} in ${limit / 1000} s`)); }, limit);
+      const ends = (fn) => (v) => { clearTimeout(late); fn(v); };
+      this.pending.set(id, { res: ends(res), rej: ends(rej) });
+    });
     this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     return p;
   }
@@ -96,7 +109,13 @@ class Browser {
     await pg.viewport(width, height, mobile);
     return pg;
   }
-  async close() { try { await this.send('Browser.close'); } catch {} try { this.proc.kill(); } catch {} }
+  async close() { try { await this.send('Browser.close', {}, undefined, 2000); } catch {} await this.end(); }
+  // ends the one Chrome process this run has started, by its own process id: told to stop, and killed after 3 seconds
+  async end() {
+    const kill = (signal) => { try { this.proc.kill(signal); } catch {} };
+    kill();
+    for (let i = 0; i < 50 && this.proc.exitCode === null && this.proc.signalCode === null; i++) { if (i === 30) kill('SIGKILL'); await sleep(100); }
+  }
 }
 
 class Page {
@@ -111,7 +130,7 @@ class Page {
     await sleep(300);
     const t0 = Date.now();
     while (Date.now() - t0 < timeout) {
-      try { if (await this.eval(`(()=>{try{return !!(${waitFor})}catch(e){return false}})()`)) break; } catch {}
+      try { if (await this.eval(`(()=>{try{return !!(${waitFor})}catch(e){return false}})()`)) break; } catch { if (this.b.gone) throw this.b.gone; } // a page between two documents cannot answer yet; a browser that has gone never will
       await sleep(250);
     }
     await sleep(settle);

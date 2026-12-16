@@ -3,15 +3,22 @@
 // address and phone; the home H1; two home bands taken out; rewards as a sign-up, with the first-customer and
 // refer-a-friend offers on /deals/; a cookie bar on every page; the privacy policy.
 //   node tools/v2-revisions-check.mjs [--dir dist] [--only nap,home,rewards,cookie,privacy,browser] [--base http://127.0.0.1:<port>]
+//                                     [--features-off | --feature-off <name,name>]
 // The static groups read the built files under --dir; browser drives headless Chrome (tools/cdp.mjs, Node 22+) against
 // --base, a server of the same build. Expected values are the profile's facts and the agreed copy, written here, never
-// read back from the templates' output. One line per check; exit 1 when a check fails, 2 on bad usage.
+// read back from the templates' output. Where V4's switchable additions (src/content/features.json) changed a page on
+// purpose, both states are written here and the switches say which one counts (tools/features-on.mjs; a build made with
+// --feature-off is checked with the same --feature-off). One line per check; exit 1 when a check fails, 2 on bad usage or
+// when --base serves another build than the one in --dir.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FEATURES, featuresOn } from './features-on.mjs';
+import { notSame } from './same-build.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
+const on = featuresOn(argv);
 const arg = (n, d = '') => { const i = argv.indexOf('--' + n); return i === -1 ? d : String(argv[i + 1] || ''); };
 const DIR = path.resolve(ROOT, arg('dir', 'dist'));
 const BASE = arg('base').replace(/\/$/, '');
@@ -21,6 +28,8 @@ const usage = (why) => { console.error(why + '\nusage: node tools/v2-revisions-c
 if (ONLY.some((g) => !GROUPS.includes(g))) usage('unknown group in --only: ' + ONLY.join(','));
 if (ONLY.includes('browser') && !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(BASE)) usage('the browser group needs --base http://127.0.0.1:<port>');
 if (ONLY.some((g) => g !== 'browser') && !fs.existsSync(path.join(DIR, 'index.html'))) usage('no build in ' + DIR + ' (run node src/build.mjs first)');
+
+if (ONLY.includes('browser')) { const wrong = await notSame(BASE, DIR); if (wrong) usage(wrong); }
 
 const site = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/content/site.json'), 'utf8'));
 
@@ -102,7 +111,12 @@ await group('home', async () => {
   check('home H1 lines', [...h1.matchAll(/<span class="[^"]*">([^<]*)<\/span>/g)].map((m) => m[1]), GBP.h1Lines);
   check('home H1: only the third line is the accent line', [...h1.matchAll(/<span class="([^"]*)">/g)].map((m) => /(^|\s)accent(\s|$)/.test(m[1])), [false, false, true]);
   check('hero kicker is the tagline', textOf(between(h, '<p class="kicker h-hero__kicker"', '</p>')), 'Premium Cannabis · Order Ahead · Pick Up In Store');
-  check('home section order', [...mainOf(h).matchAll(/<section class="([\w-]+)/g)].map((m) => m[1]), ['h-hero', 'h-hours', 'h-cats', 'h-brands', 'h-flowers', 'h-deals', 'h-guides', 'h-insider']);
+  // V4: the week's deals lead the page; the hero's small offer rotator and the three deal cards make way for them, and the
+  // rewards sign-up moves up above the guides
+  check('home section order', [...mainOf(h).matchAll(/<section class="([\w-]+)/g)].map((m) => m[1]), on('deals')
+    ? ['h-week', 'h-hero', 'h-hours', 'h-cats', 'h-brands', 'h-flowers', 'h-insider', 'h-guides']
+    : ['h-hero', 'h-hours', 'h-cats', 'h-brands', 'h-flowers', 'h-deals', 'h-guides', 'h-insider']);
+  if (on('deals')) check('home has no offer rotator in the hero and no deal cards lower down', ['h-promos', 'data-rotator', 'h-deal"', 'h-deals'].filter((s) => mainOf(h).includes(s)), []);
   check('home has no statement band, Spotlight band or leaf seam', ['h-statement', 'h-spots', 'h-seam--leaf', 'Spotlight'].filter((s) => h.includes(s)), []);
   const cssDir = path.join(DIR, 'assets/css');
   const css = fs.readdirSync(cssDir).filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(cssDir, f), 'utf8')).join('\n');
@@ -127,7 +141,7 @@ function byId(html, id) {
   for (let depth = 1, t; (t = re.exec(html));) { depth += t[1] ? -1 : 1; if (!depth) return html.slice(m.index, t.index + t[0].length); }
   return '';
 }
-const fieldsOf = (html) => [...html.matchAll(/<span class="demo-form__label">([^<]*)<\/span>/g)].map((m) => decode(m[1]));
+const fieldsOf = (html) => [...html.matchAll(/<(?:span|label)\b[^>]*\bclass="[^"]*\bdemo-form__label\b[^"]*"[^>]*>([^<]*)</g)].map((m) => decode(m[1]));
 const buttonOf = (html) => textOf(between(html, '<button class="btn btn--sun demo-form__btn"', '</button>'));
 const hrefsOf = (html) => [...html.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)].map((m) => decode(m[1]));
 
@@ -145,6 +159,12 @@ await group('rewards', async () => {
   const join = byId(rm, 'join');
   check('/rewards/ #join is the sign-up demo form (fields, button)', [/^<form\b/.test(join) && join.includes('data-demo-form'), fieldsOf(join), buttonOf(join)], [true, SIGNUP.fields, SIGNUP.button]);
   check('/rewards/ main shows no offer', ['first-customer', 'Refer a friend', 'Get 25% off', 's-insider'].filter((s) => rm.includes(s)), []);
+  // V4 says how the program works between the sign-up and "Deals & the menu"
+  check('/rewards/ sections', [...rm.matchAll(/<section class="([^"]*)"/g)].map((m) => m[1].split(' ')).filter((t) => t.includes('band')).map((t) => t.find((x) => /^s-/.test(x))), on('rewards') ? ['s-rhero', 's-earn', 's-redeem', 's-more'] : ['s-rhero', 's-more']);
+  if (on('account')) {
+    const form = byId(mainOf(page('/my-account/')), 'join-form');
+    check('/my-account/ #join-form is the sign-up demo form (fields, button)', [/^<form\b/.test(form) && form.includes('data-demo-form'), fieldsOf(form), buttonOf(form)], [true, SIGNUP.fields, SIGNUP.button]);
+  }
   check('/rewards/ description', metaDesc(r), 'High Grade rewards: join with your name, email and ZIP code for rewards, special offers and limited editions.');
 
   const dm = mainOf(page('/deals/'));
@@ -194,7 +214,11 @@ await group('cookie', async () => {
 });
 
 // ---------- privacy: the policy at /privacy-policy/ (Terms and Disclaimer keep their placeholders) ----------
-const PRIVACY_H2 = ['Information we collect', 'Cookies and browser storage', 'How we use information', 'How we share information',
+// V4's additions (src/content/features.json) ask for phone numbers and keep more in the browser. What the policy must say
+// for each is written here, and counts while its switch is on
+const TEXTS = ['rewardsPopup', 'leadMagnets', 'account'].some(on); // a form takes "Phone number or email"
+const POLICY_CHANGED = TEXTS || ['access', 'announcement', 'ageWeek'].some(on) || (on('deals') && FEATURES.deals.switcher);
+const PRIVACY_H2 = ['Information we collect', ...(TEXTS ? ['Phone numbers and text messages'] : []), 'Cookies and browser storage', 'How we use information', 'How we share information',
   'Your choices', 'Your California privacy rights', 'Do Not Track signals', 'Adults 21 and older', 'How long we keep information',
   'Security', 'Links to other websites', 'Changes to this policy', 'Contact us'];
 await group('privacy', async () => {
@@ -202,7 +226,11 @@ await group('privacy', async () => {
   const pm = mainOf(pp);
   check('privacy: H1', textOf(between(pm, '<h1', '</h1>')), 'Privacy Policy');
   check('privacy: no placeholder line (page and meta)', pp.includes('will be published here before launch'), false);
-  check('privacy: effective date', textOf(pm).includes('Effective December 9, 2026'), true);
+  // the date says when the text last changed: December 9 was version 2's policy, December 16 the one with V4's additions in
+  // it. It may be later than that (a switch turned off changes the text again), never earlier, and not ahead of today
+  const changed = POLICY_CHANGED ? 'December 16, 2026' : 'December 9, 2026', day = (textOf(pm).match(/Effective ([A-Z][a-z]+ \d+, \d{4})/) || [])[1];
+  const ahead = Date.parse(day) > Date.now() + 2 * 864e5; // two days: the store is in Los Angeles, whoever runs this may not be
+  check(`privacy: effective date (${day}), from ${changed} on and not ahead of today`, [Date.parse(day) >= Date.parse(changed), ahead], [true, false]);
   check('privacy: the H2s, in order', [...pm.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map((m) => textOf(m[1])), PRIVACY_H2);
   check('privacy: the cookies H2 carries id="cookies"', /<h2\b[^>]*\sid="cookies"[^>]*>\s*Cookies and browser storage\s*<\/h2>/.test(pm), true);
   check('privacy: business name, address, tap-to-call link, phone', [GBP.name, GBP.address, `href="${GBP.tel}"`, GBP.phone].map((s) => pm.includes(s)), [true, true, true, true]);
@@ -217,16 +245,55 @@ await group('privacy', async () => {
   const sellShare = textOf(pm).split(/(?<=[.;!?])\s+/).filter((t) => /\b(sell|sale)\b/i.test(t) && /\bshar(e|es|ed|ing)\b/i.test(t) && !/advertising/i.test(t));
   check('privacy: every "sell or share" sentence names the advertising sense of share', sellShare, []);
   // every kind of field any built form asks for is named under "Information we collect" (a new kind fails until it is)
-  const SAYS = { Name: 'name', Email: 'email address', 'ZIP code': 'ZIP code', Phone: 'phone number', 'Position of interest': 'position', Message: 'message' };
+  const EITHER = 'Phone number or email';
+  const SAYS = { Name: 'name', Email: 'email address', 'ZIP code': 'ZIP code', Phone: 'phone number', [EITHER]: 'phone number or email address', 'Position of interest': 'position', Message: 'message' };
   const labels = [...new Set(pages().flatMap((p) => fieldsOf(p.html)))].sort();
-  const at = pm.indexOf('>Information we collect</h2>');
-  const collect = at === -1 ? '' : textOf(pm.slice(at, pm.indexOf('<h2', at)));
+  const part = (title) => { const at = pm.indexOf(`>${title}</h2>`); return at === -1 ? '' : pm.slice(at, pm.indexOf('<h2', at)); };
+  const collect = textOf(part('Information we collect'));
   check('privacy: every kind of form field on the site is named under "Information we collect"', [labels.length > 4, labels.filter((l) => !SAYS[l] || !collect.includes(SAYS[l]))], [true, []]);
+  // every form of the site by its id: what it asks for, and how the policy's line about it starts. A form that is not here,
+  // a field its line does not name and a line about a form that is gone all fail
+  const SIGN = SIGNUP.fields, REWARDS = on('account') ? 'Rewards sign-up (the home page, the Rewards page and the My account page):' : 'Rewards sign-up (the home page and the Rewards page):';
+  const FORMS = {
+    'h-join-form': [SIGN, REWARDS], join: [SIGN, REWARDS], 'insider-form': [SIGN, 'Deals and updates sign-up (the Events page):'],
+    's-first-form': [['Name', 'Email'], 'First-customer offer (the Deals page):'], 's-ref-form': [SIGN, 'Refer a friend (the Deals page):'],
+    'contact-form': [['Name', 'Email', 'Message'], 'Contact form:'], 'application-form': [['Name', 'Email', 'Phone', 'Position of interest', 'Message'], 'Job application (the Careers page):'],
+    ...(on('account') ? { 'join-form': [SIGN, REWARDS], 'sign-in': [[EITHER], 'Sign-in (the My account page):'] } : {}),
+    ...(on('rewardsPopup') ? { 'm-join-form': [['Name', EITHER], 'Rewards sign-up that opens once per visit:'] } : {}),
+    ...(on('leadMagnets') ? { 'm-lead-form': [[EITHER], 'First-customer offer in the menu (the Shop page):'] } : {}),
+    ...(on('leadMagnets') && on('deals') ? { 'm-remind-form': [[EITHER], 'Deal reminder (the home page and the Deals page):'] } : {}),
+  };
+  // what the line at a phone field has to say. Signing in asks for a code and nothing else, so it has no word on marketing
+  const agrees = (id, words) => [/\bagree to get\b/, /\bMessage and data rates may apply\b/, /\bSTOP\b/, ...(id === 'sign-in' ? [] : [/\bmarketing messages\b/])].every((re) => re.test(words));
+  const built = {}, unread = [], real = [], silent = new Set();
+  // every form there is, but for the two that ask nothing about a person: the search of the menu, and its filter
+  for (const p of pages()) for (const [, attrs, inner] of p.html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)) {
+    if (/\sdata-(?:search|filter)-form\b/.test(attrs)) continue;
+    const id = (attrs.match(/\sid="([^"]*)"/) || [])[1] || 'no id on ' + p.rel, fields = fieldsOf(inner);
+    built[id] = fields;
+    if (!/\sdata-demo-form\b/.test(attrs)) real.push(`${id} on ${p.rel}`);
+    if ([...inner.matchAll(/<(?:input|textarea|select)\b[^>]*>/g)].filter((m) => !/type="(?:hidden|submit)"/.test(m[0])).length !== fields.length) unread.push(`${id} on ${p.rel}`);
+    if (fields.some((f) => /phone/i.test(f)) && !agrees(id, textOf(inner))) silent.add(id);
+  }
+  const byName = (o) => Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1));
+  check('privacy: the forms of the site and what each of them asks for', byName(built), byName(FORMS).map(([id, [fields]]) => [id, fields]));
+  check('privacy: each of them is a demo form, which sends nothing', real, []);
+  check('privacy: every field of every form has a label this check can read', unread, []);
+  // the job application takes a number to talk about the job: it signs nobody up
+  check('privacy: every other form that takes a phone number says what people agree to get, the rates and STOP', [...silent].sort(), ['application-form']);
+  const lines = [...part('Information we collect').matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1]));
+  check('privacy: the policy has a line for each kind of form, naming what it asks for', byName(FORMS).filter(([, [fields, start]]) => { const l = lines.filter((x) => x.startsWith(start)); return l.length !== 1 || fields.some((f) => !l[0].includes(SAYS[f])); }).map(([id]) => id), []);
+  check('privacy: and no line for a form that is not there', lines.filter((l) => !Object.values(FORMS).some(([, start]) => l.startsWith(start))), []);
+  if (TEXTS) {
+    const marketing = on('rewardsPopup') || on('leadMagnets');
+    check('privacy: the part on texts names the consent, the rates, STOP, and that numbers are not passed on', [...(marketing ? ['only to people who agreed to get them'] : []), 'Message and data rates may apply', 'Reply STOP', 'We do not sell phone numbers', 'to anyone else for their own marketing'].filter((s) => !textOf(part('Phone numbers and text messages')).includes(s)), []);
+  }
   check('terms: still the placeholder', textOf(mainOf(page('/terms-and-conditions/'))).includes('will be published here before launch'), true);
 });
 
 // ---------- browser: rendered checks in headless Chrome (tools/cdp.mjs, network guard on) against --base ----------
-const AGE_OK = "try{localStorage.setItem('highgrade-age-ok','1')}catch(e){}"; // past the 21+ gate, as the other browser tools
+const POPUP_SEEN = "sessionStorage.setItem('highgrade-blaze-v4-rewards-popup','seen');"; // V4's rewards sign-up opens once per visit: not during a check
+const AGE_OK = `try{localStorage.setItem('highgrade-age-ok','1');${POPUP_SEEN}}catch(e){}`; // past the 21+ gate, as the other browser tools
 const CONSENT_ALL = "try{localStorage.setItem('highgrade-blaze-v4-cookie-consent','all')}catch(e){}"; // cookie choice made (no bar)
 const TAGLINE = ['Premium Cannabis', 'Order Ahead', 'Pick Up In Store'];
 // runs in the page: how many lines each tagline phrase of the hero kicker takes, and how many of the kicker's line
@@ -364,7 +431,7 @@ await group('browser', async () => {
     // (sessionStorage marks the tab's first load, so a reload keeps what the page stored), then stores `preset`.
     // Clicks are element.click(); focus is document.activeElement; script errors are collected per document. ----------
     const CK = COOKIE.key;
-    const FRESH = (preset = '') => `window.__errs=[];addEventListener('error',function(e){__errs.push(String(e.message))});try{if(!sessionStorage.getItem('hg-test')){sessionStorage.setItem('hg-test','1');localStorage.clear();${preset}}}catch(e){}`;
+    const FRESH = (preset = '') => `window.__errs=[];addEventListener('error',function(e){__errs.push(String(e.message))});try{if(!sessionStorage.getItem('hg-test')){sessionStorage.setItem('hg-test','1');localStorage.clear();${POPUP_SEEN}${preset}}}catch(e){}`;
     const AGE = "localStorage.setItem('highgrade-age-ok','1');";
     const BLOCK = "Storage.prototype.getItem=function(){throw new Error('storage blocked')};Storage.prototype.setItem=function(){throw new Error('storage blocked')};";
     const STATE = `(() => { const v = (s) => { const e = document.querySelector(s); return !!e && !e.hidden && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0; }; let st; try { st = localStorage.getItem(${JSON.stringify(CK)}); } catch (e) { st = 'blocked'; } const a = document.activeElement; return { gate: v('[data-age-gate]'), bar: v('[data-cookie-bar]'), stored: st, consent: document.documentElement.getAttribute('data-consent'), focus: !a ? null : a.hasAttribute('data-cookie-accept') ? 'accept' : a.hasAttribute('data-cookie-open') ? 'opener' : a.tagName.toLowerCase(), hash: location.hash, errs: window.__errs || [] }; })()`;

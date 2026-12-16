@@ -6,6 +6,7 @@ import path from 'node:path';
 import { page, icon } from './shell.mjs';
 import { esc, escA, linkAttrs, gimg, photo, absUrl, demoForm, hasGenerated, imgUrl } from './util.mjs';
 import { ROOT } from '../lib/paths.mjs';
+import * as F from './features.mjs';
 
 const must = (v, what) => { if (v == null || v === '' || (Array.isArray(v) && !v.length)) throw new Error('home: missing content: ' + what); return v; };
 
@@ -113,8 +114,7 @@ ${promoSlides.map((s, i) => `<a class="h-promo" data-slide${linkAttrs(s.href)} a
 <p class="kicker h-hero__kicker" data-reveal>${tag.map((t, i) => `<span>${esc(t)}${i < tag.length - 1 ? ' ·' : ''}</span>`).join(' ')}</p>
 <h1 id="h-hero-h1" class="display h-hero__h1" data-reveal style="--i:1"><span class="h-hero__l1">${esc(h1Lines[0])}</span> <span class="h-hero__l2">${esc(h1Lines[1])}</span> <span class="h-hero__l3 accent">${esc(h1Lines[2])}</span></h1>
 <div class="btn-row h-hero__ctas" data-reveal style="--i:2"><a class="btn btn--sun"${linkAttrs(shopCta.href)}>${esc(shopCta.label)}${icon('arrow')}</a><a class="btn btn--glass"${linkAttrs(pickup.href)}>${icon('pin')}Store pick-up</a></div>
-<div class="h-hero__promos" data-reveal style="--i:3">${promos}</div>
-</div>
+${F.on(ctx, 'deals') ? '' : `<div class="h-hero__promos" data-reveal style="--i:3">${promos}</div>\n`}</div>
 <div class="h-hero__stage">
 <span class="h-hero__halo" aria-hidden="true"></span>
 <div class="h-hero__prod h-hero__prod--b protrude"><div class="h-hero__lift" data-depth="0.06">${photo(ctx, pb.photo, { cls: 'cut h-hero__cut', sizes: '(max-width: 720px) 34vw, (min-width: 768px) 24vw, 44vw' })}</div></div>
@@ -235,7 +235,11 @@ ${flowerProducts.map(pcard).join('\n')}
 </div>
 </section>`;
 
-  const main = [heroHtml, hoursHtml, catsHtml, brandsHtml, flowersHtml, dealsHtml, guidesHtml, insiderHtml].join('\n');
+  // with the week's deals on, they lead the page (the hero's small promo rotator and the deals trio make way) and the
+  // rewards sign-up moves up, so black and white sections keep alternating
+  const main = (F.on(ctx, 'deals')
+    ? [F.homeDeals(ctx), heroHtml, hoursHtml, catsHtml, brandsHtml, flowersHtml, insiderHtml, guidesHtml]
+    : [heroHtml, hoursHtml, catsHtml, brandsHtml, flowersHtml, dealsHtml, guidesHtml, insiderHtml]).join('\n');
 
   const title = `${site.name} | ${tag[0]}: ${tag[1]}, ${tag[2]}`;
   const description = `${site.name}, ${tag[0].toLowerCase()}: ${tag[1].toLowerCase()} and ${tag[2].toLowerCase()}. ${pick.label} ${pick.value}. ${cats.map((c) => c.label).join(', ')}.`;

@@ -13,6 +13,8 @@ fs.mkdirSync(path.dirname(out), { recursive: true });
 const b = await launch({ port: 0 });
 try {
   const p = await b.newPage({ width: w, height: h });
+  // the rewards sign-up that opens once per visit counts as seen, so it cannot come up in the middle of a run
+  await p.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{sessionStorage.setItem('highgrade-blaze-v4-rewards-popup','seen')}catch(e){}" });
   // --init "<js>" runs before any page script (e.g. pre-set the 21+ consent so the gate stays closed)
   if (args.init) await p.send('Page.addScriptToEvaluateOnNewDocument', { source: String(args.init) });
   if (args['reduced-motion']) await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -30,4 +32,5 @@ try {
     fs.writeFileSync(`${out}.${w}.v${String(k).padStart(2, '0')}.png`, Buffer.from(r.data, 'base64'));
   }
   console.log(`${args.url} ${w}x${h} docHeight ${H} -> ${k} shots at ${path.relative(process.cwd(), out)}.${w}.vNN.png`);
-} finally { await b.close(); process.exit(0); }
+} finally { await b.close(); }
+process.exit(0); // not in finally: an error above has to end the run as a failure

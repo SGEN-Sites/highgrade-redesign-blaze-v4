@@ -4,22 +4,28 @@
 // becomes band--paper, any other tone token goes) and throws when a page's bands are not the ones listed here, when one
 // band sits inside another (bands follow each other; a band in a band would change tone inside its parent), or when one
 // sits outside <main id="main">. A band is any element with the exact word "band" in its class list.
+// `on` holds the bands a page has when a feature of src/content/features.json is switched on (the first match counts).
 export const TONES = [
-  { type: 'home',        match: /^\/$/,                 bands: [['h-hero','B'],['h-hours','B'],['h-cats','W'],['h-brands','B'],['h-flowers','W'],['h-deals','B'],['h-guides','W'],['h-insider','B']] },
+  { type: 'home',        match: /^\/$/,                 bands: [['h-hero','B'],['h-hours','B'],['h-cats','W'],['h-brands','B'],['h-flowers','W'],['h-deals','B'],['h-guides','W'],['h-insider','B']],
+    on: { deals: [['h-week','W'],['h-hero','B'],['h-hours','B'],['h-cats','W'],['h-brands','B'],['h-flowers','W'],['h-insider','B'],['h-guides','W']] } },
   { type: 'notfound',    match: /^\/404\.html$/,        bands: [['d-404','B']] },
   { type: 'shop',        match: /^\/shop\/$/,           bands: [['m-top','B'],['m-main','W']] },
   { type: 'medical',     match: /^\/shop\/medical\/$/,  bands: [['m-top--cat','B'],['m-main','W'],['s-guide','B'],['s-law','W'],['s-more','W']] },
   { type: 'category',    match: /^\/shop\/[^/]+\/$/,    bands: [['m-top--cat','B'],['m-main','W'],['s-guide','B'],['s-more','W']] },
   { type: 'product',     match: /^\/shop\/[^/]+\/[^/]+\/$/, bands: [['m-top--prod','W'],['m-main--more','W']] },
-  { type: 'deals',       match: /^\/deals\/$/,          bands: [['m-top--deals','B'],['s-offers','B'],['m-main--more','W']] },
-  { type: 'rewards',     match: /^\/rewards\/$/,        bands: [['s-rhero','B'],['s-more','W']] },
+  { type: 'deals',       match: /^\/deals\/$/,          bands: [['m-top--deals','B'],['s-offers','B'],['m-main--more','W']],
+    on: { deals: [['m-top--deals','B'],['s-week','W'],['s-offers','B'],['m-main--more','W']] } },
+  { type: 'rewards',     match: /^\/rewards\/$/,        bands: [['s-rhero','B'],['s-more','W']],
+    on: { rewards: [['s-rhero','B'],['s-earn','W'],['s-redeem','B'],['s-more','W']] } },
+  { type: 'account',     match: /^\/my-account\/$/,     bands: [['a-hero','B'],['a-sample','W'],['a-join','B']] },
   { type: 'about',       match: /^\/about-us\/$/,       bands: [['p-hero--about','B'],['p-band--glance','W'],['p-band--menu','W'],['p-band--brands','B'],['p-band--deals','W']] },
   { type: 'blog',        match: /^\/blog\/$/,           bands: [['p-hero--blog','B'],['p-band--posts','W'],['p-band--posts','B']] },
   { type: 'blogcat',     match: /^\/blog\/[^/]+\/$/,    bands: [['p-hero--blogcat','B'],['p-band--posts','W']] },
   { type: 'laws',        match: /^\/cannabis-laws-by-state\/$/, bands: [['p-hero--laws','B'],['p-band--states','W']] },
   { type: 'laws-ca',     match: /^\/cannabis-laws-by-state\/california\/$/, bands: [['p-hero--laws-ca','B'],['p-band--law','W'],['p-band--cta','B']] },
   { type: 'careers',     match: /^\/careers\/$/,        bands: [['p-hero--careers','B'],['p-band--empty','W'],['p-band--application','B']] },
-  { type: 'events',      match: /^\/events\/$/,         bands: [['p-hero--events','B'],['p-band--empty','W'],['p-band--insider','B']] },
+  { type: 'events',      match: /^\/events\/$/,         bands: [['p-hero--events','B'],['p-band--empty','W'],['p-band--insider','B']],
+    on: { events: [['p-hero--events','B'],['p-band--calendar','W'],['p-band--insider','B']] } },
   { type: 'faq',         match: /^\/faq\/$/,            bands: [['p-hero--faq','B'],['p-band--faq','W'],['p-band--cta','B']] },
   { type: 'medicalcard', match: /^\/getting-a-medical-card\/$/, bands: [['p-hero--medical','B'],['p-band--law','W'],['p-band--cta','B']] },
   { type: 'contact',     match: /^\/contact\/$/,        bands: [['p-hero--contact','B'],['p-band--contact','W']] },
@@ -43,7 +49,7 @@ function closeOf(html, tagName, from) {
   return -1;
 }
 
-export function applyTones(html, pagePath) {
+export function applyTones(html, pagePath, features = {}) {
   const entry = TONES.find((t) => t.match.test(pagePath));
   if (!entry) throw new Error(`tones: ${pagePath}: no page type in the tone map`);
   const start = html.search(/<main id="main"/);
@@ -65,7 +71,8 @@ export function applyTones(html, pagePath) {
       throw new Error(`tones: ${pagePath} (${entry.type}): band "${b.tokens.join(' ')}" sits inside band "${before.tokens.join(' ')}"`);
     }
   });
-  const want = entry.bands;
+  const feature = Object.keys(entry.on || {}).find((n) => features[n] && features[n].on);
+  const want = feature ? entry.on[feature] : entry.bands;
   if (found.length !== want.length) {
     throw new Error(`tones: ${pagePath} (${entry.type}): found ${found.length} bands [${found.map((b) => b.tokens.join(' ')).join(' | ')}], the map expects ${want.length} [${want.map((b) => b[0]).join(', ')}]`);
   }

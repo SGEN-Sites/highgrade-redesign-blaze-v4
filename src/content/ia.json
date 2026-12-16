@@ -10,7 +10,7 @@
     { "label": "Shop", "href": "/shop/" },
     {
       "label": "Explore",
-      "feature": { "image": "g-jars", "title": "Deals", "href": "/deals/", "line": "25% off flowers" },
+      "feature": { "image": "g-jars", "title": "Deals", "href": "/deals/", "line": "25% off flowers", "daily": "A new deal every day" },
       "mega": [
         { "group": "Deals", "links": [["/deals/", "Deals"], ["/deals/#refer-a-friend", "Refer a friend"]] },
         { "group": "Categories", "links": [["/shop/flower/", "Flower"], ["/shop/pre-rolls/", "Pre-rolls"], ["/shop/vapes/", "Vapes"], ["/shop/concentrates/", "Concentrates"], ["/shop/medical/", "Medical"]] },

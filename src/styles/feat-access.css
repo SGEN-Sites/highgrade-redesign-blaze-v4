@@ -1,0 +1,275 @@
+/* feat-access.css - the accessibility button, its panel, and what the four choices mean. Linked last, so a choice outranks
+   every other sheet. The choices are attributes of <html> (feat-access.mjs sets them before the first paint):
+     data-a11y-text="1|2"   data-a11y-contrast="bw|dark"   data-a11y-links   data-a11y-motion
+   Without one of them, nothing here but 1 and 2 applies.
+     1 the button   2 the panel   3 larger text   4 higher contrast   5 underlined links   6 no motion */
+
+/* ======================================================================== 1. the button
+   The one blue thing on the site, so it is found at a glance: white on #0b5cd6 is 6:1, the blue is 6:1 on white and 3.5:1 on
+   black, and the white ring parts it from any photo. Under the header and the open menus, over the page. It stands still in
+   its corner; how far above it, when it has to (--a11y-up), is access.js's one decision per page. */
+body { --a11y-corner: 16px; }
+@media (max-width: 767.98px) { body { --a11y-corner: 12px; } }
+@media (max-width: 760px) { body:has(.m-bar, .m-buy__row) { --a11y-corner: 88px; } } /* above the floating Sort and Filter and the buy row (menu.css), also while those are out of sight */
+.a11y-btn {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(var(--a11y-corner), env(safe-area-inset-bottom));
+  z-index: calc(var(--z-header) - 1);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: #ffffff;
+  background-color: #0b5cd6;
+  box-shadow: 0 0 0 2px #ffffff, 0 6px 16px rgba(0, 0, 0, 0.3);
+  translate: 0 calc(-1 * var(--a11y-up, 0px));
+}
+.a11y-btn.is-placed { transition: translate 0.24s var(--ease-out), background-color var(--t-fast); }
+.a11y-btn__s { width: 48px; height: 48px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.a11y-btn__m { stroke-width: 3.2; }
+.a11y-btn__h { fill: currentColor; }
+circle.a11y-btn__h { stroke: none; }
+.a11y-btn:hover { color: #ffffff; background-color: #0848ab; }
+.a11y-btn:focus-visible { outline: 3px solid #0b5cd6; outline-offset: 4px; border-radius: 50%; box-shadow: 0 0 0 4px #ffffff; } /* blue, white, blue: seen on any ground */
+.a11y-btn.is-over { z-index: calc(var(--z-cookie) + 1); } /* a window too low for the header, the button and the cookie bar one above the other */
+html.gate-open .a11y-btn { z-index: calc(var(--z-gate) + 1); } /* the 21+ question has to be readable too */
+@media (max-width: 767.98px) { .a11y-btn { left: max(10px, env(safe-area-inset-left)); } }
+/* from 1024px up it stands inside the page's margin (--gutter), so it never lies on a word or a number: 36px and its white
+   ring in a margin of 40px. A finger still gets 44px */
+@media (min-width: 1024px) {
+  .a11y-btn { left: max(clamp(2px, (var(--gutter) - 36px) / 2, 16px), env(safe-area-inset-left)); width: 36px; height: 36px; }
+  .a11y-btn::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+  .a11y-btn__s { width: 36px; height: 36px; }
+}
+/* the last links of every page can be scrolled clear of it: what its place takes beyond the wordmark at the foot (64px and
+   more, shell.css) is added above that. --a11y-rise: how much higher than its corner this page opened it */
+.footer__mark { margin-top: max(clamp(8px, 2vw, 24px), var(--a11y-corner) + var(--a11y-rise, 0px) + 60px - clamp(64px, 12.5vw, 196px)); }
+@media (max-width: 720px) { .footer__mark { margin-top: max(0px, var(--a11y-corner) + var(--a11y-rise, 0px) + 60px - clamp(64px, 12.5vw, 196px)); } }
+@media (forced-colors: active) { .a11y-btn { border: 2px solid ButtonText; } }
+@media print { .a11y-btn { display: none; } }
+
+/* ======================================================================== 2. the panel (.m-panel of menu.css)
+   A lighter scrim than the other panels have: the page stays in view, so a choice is seen at once. */
+#m-access::backdrop { background-color: rgba(0, 0, 0, 0.36); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.a11y-size { min-width: 0; margin: 0; padding: 8px 0 20px; border: 0; }
+.a11y-size__h { padding: 0 0 12px; font: 600 1rem/1.3 var(--font-ui); color: var(--bone); }
+.a11y-size__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.a11y-size__o { position: relative; display: grid; cursor: pointer; }
+.a11y-size__o input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.a11y-size__t { display: grid; grid-template-rows: 1fr auto; justify-items: center; align-items: end; gap: 8px; min-height: 92px; padding: 12px 4px; border: 1px solid var(--ink-5); border-radius: var(--r-md); background-color: var(--ink-0); color: var(--bone); font: 600 0.875rem/1.2 var(--font-ui); text-align: center; }
+.a11y-size__a { font-size: 1.125rem; line-height: 1; }
+.a11y-size__o:nth-child(2) .a11y-size__a { font-size: 1.5rem; }
+.a11y-size__o:nth-child(3) .a11y-size__a { font-size: 2rem; }
+.a11y-size__o:hover .a11y-size__t { border-color: var(--sun); }
+.a11y-size__o input:checked + .a11y-size__t { border-color: var(--sun); background-color: var(--sun); color: var(--sun-ink); }
+.a11y-size__o input:focus-visible + .a11y-size__t { outline: 2px solid var(--sun); outline-offset: 3px; }
+
+.a11y-switch { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 14px 0; border-top: 1px solid var(--ink-4); color: var(--bone); text-align: left; }
+.a11y-switch__t { display: grid; gap: 3px; flex: 1 1 auto; min-width: 0; }
+.a11y-switch__l { font: 600 1rem/1.3 var(--font-ui); }
+.a11y-switch__d { font: 500 0.875rem/1.4 var(--font-ui); color: var(--bone-2); }
+/* off: an empty track, the knob left. on: a filled one, the knob right with a tick. Never told by colour alone */
+.a11y-switch__k { position: relative; flex: none; width: 54px; height: 32px; border: 2px solid var(--bone-3); border-radius: var(--r-pill); background-color: var(--ink-0); transition: background-color var(--t-fast), border-color var(--t-fast); }
+.a11y-switch__k::before { content: ""; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background-color: var(--bone-3); transition: transform var(--t-fast) var(--ease-out), background-color var(--t-fast); }
+.a11y-switch__k .ico { position: absolute; right: 6px; top: 6px; width: 16px; height: 16px; stroke-width: 3; color: var(--sun); opacity: 0; }
+.a11y-switch:hover .a11y-switch__k { border-color: var(--sun); }
+.a11y-switch[aria-checked="true"] .a11y-switch__k { border-color: var(--sun); background-color: var(--sun); }
+.a11y-switch[aria-checked="true"] .a11y-switch__k::before { background-color: var(--sun-ink); transform: translateX(22px); }
+.a11y-switch[aria-checked="true"] .a11y-switch__k .ico { opacity: 1; }
+.a11y-switch:focus-visible { outline-offset: 2px; }
+
+.a11y-help { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding-top: 12px; border-top: 1px solid var(--ink-4); font: 500 0.9375rem/1.4 var(--font-ui); color: var(--bone-2); }
+.a11y-help a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; color: var(--bone); text-underline-offset: 4px; }
+.a11y-help .ico { width: 17px; height: 17px; }
+.a11y-kept { margin-top: 10px; font: 500 0.875rem/1.4 var(--font-ui); text-align: center; color: var(--bone-2); }
+@media (forced-colors: active) {
+  .a11y-size__o input:checked + .a11y-size__t { outline: 3px solid Highlight; }
+  .a11y-switch__k::before { background-color: ButtonText; }
+}
+
+/* ======================================================================== 3. larger text
+   Every size on the site hangs on the root size, so one number makes all of it grow. What follows is only for what has
+   no room to grow: labels wrap instead of being cut, boxes of a fixed height get taller, and where two columns of a small
+   phone cannot hold the words any more there is one. */
+html[data-a11y-text="1"] { font-size: 112.5%; --a11y-grow: 1.125; }
+html[data-a11y-text="2"] { font-size: 125%; --a11y-grow: 1.25; }
+
+/* ---------- labels ---------- */
+html[data-a11y-text] :is(.btn, .chip, .m-all) { max-width: 100%; white-space: normal; text-wrap: balance; }
+html[data-a11y-text] .btn { padding-block: 8px; text-align: center; }
+html[data-a11y-text] :is(.btn, .chip, .m-all, .link-arrow, .m-filterbtn) > .ico { flex: none; }
+html[data-a11y-text] .m-pills__list .chip { flex: none; white-space: nowrap; }   /* this row slides */
+html[data-a11y-text] .m-sec__head { flex-wrap: wrap; }
+
+/* ---------- product cards: as much wider as their words, one fewer to a row ---------- */
+html[data-a11y-text] .m-row__list { --m-n: 5; }
+html[data-a11y-text] .m-grid { grid-template-columns: repeat(auto-fill, minmax(calc(196px * var(--a11y-grow)), 1fr)); }
+
+/* ---------- boxes of a fixed height, numbers that are as large as their box ---------- */
+html[data-a11y-text] .m-slide { height: calc(clamp(184px, 15.2vw, 220px) * var(--a11y-grow)); }
+html[data-a11y-text] .m-cat__art { height: calc(84px * var(--a11y-grow)); }
+@media (min-width: 721px) { html[data-a11y-text] .p-deal__big { font-size: clamp(3.4rem / var(--a11y-grow), 6vw, 5.4rem); } }
+html[data-a11y-text] .dd__act { align-items: center; }
+
+@media (max-width: 1199.98px) { html[data-a11y-text] .m-row__list { --m-n: 4; } }
+@media (max-width: 1023.98px) {
+  html[data-a11y-text] .m-row__list { --m-n: 3; }
+  /* Flowers on the home page: the two products, and "View all flowers" under them */
+  html[data-a11y-text] .h-flowers__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-a11y-text] .h-flowers__all { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  html[data-a11y-text] .m-row__list { --m-n: 1.6; }
+  html[data-a11y-text] .m-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-a11y-text] .m-slide { height: calc(192px * var(--a11y-grow)); }
+  html[data-a11y-text] .m-slide__big { font-size: clamp(2.6rem / var(--a11y-grow), 13vw, 3.6rem / var(--a11y-grow)); }
+  html[data-a11y-text] .m-cat__art { height: calc(70px * var(--a11y-grow)); }
+  /* Sort and Filter share the line: Sort takes what Filter leaves */
+  html[data-a11y-text] .m-sort { flex: 0 1 240px; width: auto; }
+  html[data-a11y-text] .m-sort__s { padding: 0 34px 0 14px; font-size: min(0.9375rem, 5vw); }
+  html[data-a11y-text] .m-sort .ico { right: 12px; }
+  html[data-a11y-text] .m-filterbtn { flex: none; min-width: 0; padding: 0 14px; gap: 8px; font-size: min(0.9375rem, 5vw); }
+}
+@media (max-width: 479.98px) {
+  /* two cards to a row: the deal and the type one above the other, the price on a line of its own above the button */
+  html[data-a11y-text] .m-grid .m-card__media { margin-top: 54px; }
+  html[data-a11y-text] .m-grid .m-card__price { padding: 12px 0 52px; }
+  /* picture tiles two to a row, each with one long word: the word gets the width, not the arrow beside it. It grows as far
+     as the tile allows and is never smaller than without this setting */
+  html[data-a11y-text] :is(.h-cat__go, .p-cat__more .ico, .p-post__more .ico) { display: none; }
+  html[data-a11y-text] .p-cat__name { font-size: max(20.8px, min(1.3rem, 5.6vw)); }
+  html[data-a11y-text] .p-cat__more { font-size: min(var(--fs-small), 4.5vw); letter-spacing: 0.02em; }
+  html[data-a11y-text] .h-cat__name { font-size: min(1.0625rem, 5.6vw); }
+  html[data-a11y-text] .p-post__title { font-size: max(18.4px, min(1.15rem, 5.5vw)); }
+  html[data-a11y-text] .h-flowers__all-t { font-size: min(1.6rem, 8vw); }
+  html[data-a11y-text] .m-deal__t { font-size: min(1.5rem, 7vw); }
+}
+@media (max-width: 379.98px) {
+  html[data-a11y-text] .m-bar { margin-inline: -8px; }
+  /* a line in the cart and a search result: the price under the words, not beside them */
+  html[data-a11y-text] .m-line { grid-template-columns: 72px minmax(0, 1fr); }
+  html[data-a11y-text] .m-line__img { grid-row: span 3; }
+  html[data-a11y-text] .m-line__price { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: 4px; }
+  html[data-a11y-text] .m-hit { grid-template-columns: 60px minmax(0, 1fr); row-gap: 2px; }
+  html[data-a11y-text] .m-hit__img { grid-row: span 2; }
+  html[data-a11y-text] .m-hit__price { grid-column: 2; }
+}
+@media (max-width: 359.98px) {
+  html[data-a11y-text] .p-post__body { padding-inline: 10px; }
+  /* about's picture tiles: one to a row, the words beside the picture */
+  html[data-a11y-text] .p-cats { grid-template-columns: minmax(0, 1fr); }
+  html[data-a11y-text] .p-cat { flex-direction: row; }
+  html[data-a11y-text] .p-cat__media { flex: 0 0 40%; min-height: 104px; aspect-ratio: auto; }
+  html[data-a11y-text] .p-cat__body { justify-content: center; }
+  html[data-a11y-text] .p-cat__name { font-size: max(20.8px, min(1.3rem, 6.9vw)); }
+  html[data-a11y-text] .header-cta { width: min-content; min-width: 0; line-height: 1.05; }   /* ORDER / NOW */
+  html[data-a11y-text] .m-row__list { --m-n: 1.35; }
+  html[data-a11y-text] :is(.m-grid, .m-deals) { grid-template-columns: minmax(0, 1fr); }
+  html[data-a11y-text] .m-grid .m-card__media { margin-top: 24px; }
+  html[data-a11y-text] .m-grid .m-card__price { padding: 12px 52px 0 0; }
+  html[data-a11y-text] .m-deal__t { font-size: 1.5rem; }
+  html[data-a11y-text] .m-search__ico { display: none; }
+  html[data-a11y-text] .m-search__q { padding: 0; font-size: 1rem; }
+}
+
+/* ======================================================================== 4. higher contrast
+   Full black and white, in both looks: the tokens of tokens.css and paper.css again, at their ends. Black ground first (the
+   page itself and every black part inside a white section), then white ground (white sections, and the panels in the black
+   and white look). */
+html[data-a11y-contrast],
+html[data-a11y-contrast] :is(.band--paper :is(.h-cat, .h-guide, .p-cat, .p-post), .su__art, .m-lead) {
+  --ink-0: #000000;
+  --ink-1: #000000;
+  --ink-2: #000000;
+  --ink-3: #000000;
+  --ink-5: #a6a6a6;
+  --bone: #ffffff;
+  --bone-2: #f2f2f2;
+  --bone-3: #e0e0e0;
+  --sun: #ffffff;
+  --sun-hot: #ffffff;
+  --sun-deep: #e0e0e0;
+  --sun-ink: #000000;
+  --gold: #e0e0e0;
+  --rose-hot: #ffbccb;
+  --ember: #a3141a;            /* under white words; as words on white 7.9:1 */
+  --accent-word: #ffffff;
+  --glass-bg: #000000;
+  --glass-bg-strong: #000000;
+  --glass-border: #a6a6a6;
+}
+html[data-a11y-contrast] .band--paper, html[data-a11y-contrast="bw"] .m-panel {
+  --ink-0: #ffffff;
+  --ink-1: #ffffff;
+  --ink-2: #ffffff;
+  --ink-3: #ffffff;
+  --ink-5: #595959;
+  --bone: #000000;
+  --bone-2: #1f1f1f;
+  --bone-3: #2e2e2e;
+  --sun: #000000;
+  --sun-hot: #000000;
+  --sun-deep: #2e2e2e;
+  --sun-ink: #ffffff;
+  --gold: #2e2e2e;
+  --rose-hot: #7d1f3c;
+  --ember: #a3141a;
+  --accent-word: #000000;
+  --glass-bg: #ffffff;
+  --glass-bg-strong: #ffffff;
+  --glass-border: #595959;
+}
+/* red words on black, in the dark look only: the red above is made for white ground; this one is 10:1 on black */
+html[data-a11y-contrast="dark"] :is(.dd__big, .su-day__percent, .stat--ember .stat__num) { color: #ff9a9c; }
+html[data-a11y-contrast="dark"] .dw__day { --d-number: #ff9a9c; }
+/* edges: a hairline at 6:1 and more, what people press or type in at full strength. In the colour of the words of the
+   same box, so it is right on black, on white and on platinum */
+html[data-a11y-contrast] body :not(.p-cal__n) { border-color: color-mix(in srgb, currentColor 64%, transparent) !important; } /* not the ring around today in the calendar: its words are white on a red or black mark, the ring lies around it on the page */
+html[data-a11y-contrast] body :is(a, button, input, select, textarea, summary, .a11y-size__t, .a11y-switch__k) { border-color: currentColor !important; }
+html[data-a11y-contrast] :is(.faq, details.faq) summary::after { border-color: currentColor; }
+/* panes are solid, and nothing shines through or behind words: light pools, grain and the lit edge go, photos and film
+   behind a section step back */
+html[data-a11y-contrast] .glass { background: var(--glass-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-a11y-contrast] .glass::before { content: none; }
+html[data-a11y-contrast] .band::before, html[data-a11y-contrast] .band::after { content: none; }
+html[data-a11y-contrast] :is(.pool, .grain, .p-pool, .p-hero__pool, .d-hero__pool, .h-hero__beam, .h-hero__halo, .s-rhero__pool, .s-rhero__rose, .footer__light) { display: none; }
+html[data-a11y-contrast] :is(.band__clip, .m-top__art) { opacity: 0.4; }
+html[data-a11y-contrast] :is(.btn--glass, .btn--ghost, .chip:not(.chip--sun, [aria-current])) { color: var(--bone); background-color: var(--ink-0); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-a11y-contrast] :is(.btn--glass, .btn--ghost, a.chip, button.chip):is(:hover, :focus-visible) { color: var(--sun-ink); background-color: var(--sun); }
+html[data-a11y-contrast] :is(.mega__panel, .nav, .cookie-bar__card, .age-gate__card, .toast), html[data-a11y-contrast] .site-header::before { background: #000000; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-a11y-contrast] .age-gate { background: rgba(0, 0, 0, 0.96); }
+html[data-a11y-contrast] :is(.h-deal__big, .m-slide__big, .s-rung__n, .footer__career-link) { text-shadow: none; }
+html[data-a11y-contrast] .outline { color: var(--bone); -webkit-text-stroke: 0; }
+html[data-a11y-contrast] :focus-visible { outline-width: 3px; }
+
+/* ======================================================================== 5. underlined links
+   A line under the words of every link; a button looks like a button and gets none. Where a whole card is the link, the line
+   goes under the words that say where it leads, not under every line of the card. */
+html[data-a11y-links] a[href]:not(.btn),
+html[data-a11y-links] a[href] :is(.mega__card-t, .h-guide__go, .m-where__v, .m-slide__go, .m-cat__t, .m-perks__go, .m-brand__n, .s-more__t, .m-deal__go, .a-go__t strong, .p-deal__what, .p-offer__title, .link-arrow) {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: max(1px, 0.08em);
+  text-underline-offset: 0.2em;
+}
+html[data-a11y-links] a[href]:is(.mega__card, .h-brand, .h-guide, .m-where, .m-slide__a, .m-cat, .m-perks, .m-brand, .s-more__card, .m-deal, .a-go__l, .p-cat, .p-deal, .p-offer, .p-post__link, .p-state) { text-decoration: none; }
+
+/* ======================================================================== 6. no motion
+   As with prefers-reduced-motion (motion.css and the others): everything in place, nothing on its way. access.js stops what
+   the scripts move. */
+html[data-a11y-motion], html[data-a11y-motion] *, html[data-a11y-motion] *::before, html[data-a11y-motion] *::after, html[data-a11y-motion] *::backdrop {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-property: none !important;   /* ends what is under way, too */
+  scroll-behavior: auto !important;
+}
+html[data-a11y-motion].js [data-reveal] { opacity: 1; translate: none; scale: none; filter: none; }
+html[data-a11y-motion] :is([data-depth], [data-tilt]) { transform: none; }
+html[data-a11y-motion] .marquee__track { animation: none; transform: none; width: auto; flex-wrap: wrap; }
+html[data-a11y-motion] .marquee__group { flex-wrap: wrap; padding-right: 0; }
+html[data-a11y-motion] .marquee__group[aria-hidden="true"], html[data-a11y-motion] .glint { display: none; }
+html[data-a11y-motion] :is(.float, .flicker) { animation: none; }
+html[data-a11y-motion] .footer__mark-word::before { display: none; }

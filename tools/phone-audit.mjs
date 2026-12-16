@@ -94,6 +94,9 @@ const PROBE = `(async () => {
     if (inHidden(el) || !vis(el) || inFixed(el) && !el.closest('header, [data-header], .topbar')) continue;
     const r = el.getBoundingClientRect();
     if (r.width >= 44 && r.height >= 44) continue;
+    // a label above its own text field: the field is the target, and it is measured itself
+    const field = el.matches('label[for]') && document.getElementById(el.htmlFor);
+    if (field && vis(field) && !field.matches('[type=checkbox], [type=radio]')) continue;
     // inline links inside running text are exempt (WCAG 2.5.8 inline exception)
     const blk = el.parentElement && el.parentElement.closest('p, li, dd, td, blockquote, figcaption');
     if (el.tagName === 'A' && blk && (blk.innerText || '').trim().length > (el.innerText || '').trim().length + 12) continue;
@@ -118,8 +121,9 @@ try {
     const pg = await b.newPage({ width: w, height: HEIGHT[w] || 800, mobile: true });
     await pg.send('Emulation.setDeviceMetricsOverride', { width: w, height: HEIGHT[w] || 800, deviceScaleFactor: 3, mobile: true });
     await pg.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-    // past the 21+ gate, and a cookie choice made, so the cookie bar stays out of the layout audit
-    await pg.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('highgrade-age-ok','1');localStorage.setItem(" + JSON.stringify(SITE.cookieKey) + ",'all')}catch(e){}" });
+    // past the 21+ gate, a cookie choice made and the rewards sign-up seen, so neither the cookie bar nor the sign-up that
+    // opens once per visit is in the layout audit
+    await pg.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{localStorage.setItem('highgrade-age-ok','1');sessionStorage.setItem('highgrade-blaze-v4-rewards-popup','seen');localStorage.setItem(" + JSON.stringify(SITE.cookieKey) + ",'all')}catch(e){}" });
     await pg.send('Network.setCacheDisabled', { cacheDisabled: true });
     // control first: the instrument must see a planted overflow
     await pg.goto(BASE + CONTROL_PATH, { settle: 200 });
@@ -148,4 +152,4 @@ const ok = results.filter((r) => !r.error);
 const agg = (w) => { const L = ok.filter((r) => r.width === w); return `width ${w}: pages ${L.length}, overflow ${L.filter((r) => r.sw > r.W).length}, small taps ${L.reduce((a, r) => a + r.small, 0)}, tiny text ${L.reduce((a, r) => a + r.tiny, 0)}, mean height ${Math.round(L.reduce((a, r) => a + r.docH, 0) / Math.max(1, L.length))}px, mean first-load ${Math.round(L.reduce((a, r) => a + r.first.total, 0) / Math.max(1, L.length) / 1024)} KB, mean full-scroll ${Math.round(L.reduce((a, r) => a + r.all.total, 0) / Math.max(1, L.length) / 1024)} KB`; };
 for (const w of WIDTHS) console.log(agg(w));
 console.log(`errors ${results.length - ok.length}; control fired (planted 900px element seen as overflow); json -> ${out}`);
-process.exit(0);
+process.exit(results.length > ok.length ? 1 : 0); // a page that could not be measured is a failure; what was measured is for the reader

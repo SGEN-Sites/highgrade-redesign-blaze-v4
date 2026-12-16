@@ -10,10 +10,13 @@
 //   - a local reference resolves to an existing file (a directory path to its index.html), never outside dist/;
 //   - a reference to a directory must end in "/" (the trailing-slash output form, 4.3);
 //   - "#id" must name an element id on the same page, and "page#id" an id on the target page;
+//   - so must every word of data-open (the button opens that panel), for, aria-labelledby, aria-describedby and
+//     aria-controls, and no id may stand on a page twice: a part that a switch takes out must not leave these behind;
 //   - the form placeholder action /__form-endpoint-not-configured__ (4.7) is listed, not counted as broken.
 // Positive controls (in memory, against the real file set): a missing page, a dead fragment, a missing srcset
 // candidate, a missing CSS url(), a directory link without its slash, a missing og:image on the own origin, a missing
-// <video poster> and a missing <source src> video (WF3b loops) must each be reported; a valid page link, an existing
+// <video poster>, a missing <source src> video (WF3b loops), a button for a panel that is not there, a label for a missing
+// field and an id that stands twice must each be reported; a valid page link, an existing
 // stylesheet and image, "/" and (when the tree serves one) an existing video must not be; otherwise the run fails.
 //   node tools/link-check.mjs [--dir dist] [--json <report.json>]     exit 1 on any broken reference or a dead control
 import fs from 'node:fs';
@@ -31,6 +34,7 @@ const FORM_PLACEHOLDER = '/__form-endpoint-not-configured__';
 const decodeAttr = (s) => String(s).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 const URL_ATTRS = new Set(['href', 'src', 'poster', 'action', 'formaction', 'cite']);
 const SRCSET_ATTRS = new Set(['srcset', 'imagesrcset', 'data-srcset']);
+const ID_ATTRS = new Set(['data-open', 'for', 'aria-labelledby', 'aria-describedby', 'aria-controls']); // ids on the same page
 const TAG_RE = /<[a-zA-Z](?:"[^"]*"|'[^']*'|[^'">])*>/g;
 const ATTR_RE = /\s([^\s"'>/=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")\s]+))\s*\)/gi;
@@ -53,6 +57,7 @@ export function refsOfHtml(html) {
       const val = decodeAttr(m[2] !== undefined ? m[2] : m[3]);
       if (SRCSET_ATTRS.has(name)) { for (const part of val.split(',')) { const u = part.trim().split(/\s+/)[0]; if (u) out.push({ attr: name, value: u }); } }
       else if (URL_ATTRS.has(name)) out.push({ attr: name, value: val });
+      else if (ID_ATTRS.has(name)) for (const id of val.split(/\s+/).filter(Boolean)) out.push({ attr: name, value: '#' + id });
       else if (name.startsWith('data-') && /^(\/|\.\.?\/|https?:\/\/)/.test(val)) out.push({ attr: name, value: val });
       else if (name === 'style') for (const u of val.matchAll(CSS_URL)) out.push({ attr: 'style-url', value: (u[1] ?? u[2] ?? u[3]).trim() });
       else if (isMeta && name === 'content' && ORIGIN_RE.test(val)) out.push({ attr: 'meta-content', value: val });
@@ -68,13 +73,15 @@ export function refsOfCss(css) {
   for (const m of c.matchAll(/@import\s+(?:url\(\s*)?['"]([^'"]+)['"]/gi)) out.push({ attr: 'css-import', value: m[1].trim() });
   return out;
 }
-const idsOf = (html) => new Set([...html.matchAll(/\sid\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)].map((m) => m[1] ?? m[2]));
+const idList = (html) => [...html.matchAll(/\sid\s*=\s*(?:"([^"]+)"|'([^']+)')/gi)].map((m) => m[1] ?? m[2]);
+const idsOf = (html) => new Set(idList(html));
 
 function checkFile(rel, text, env) {
   const problems = [];
   const isHtml = /\.html?$/i.test(rel);
   const refs = isHtml ? refsOfHtml(text) : refsOfCss(text);
   const ids = isHtml ? idsOf(text) : null;
+  if (isHtml) for (const id of new Set(idList(text.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')).filter((x, i, all) => all.indexOf(x) !== i))) problems.push({ kind: 'id-twice', attr: 'id', value: id });
   let local = 0;
   for (const r of refs) {
     let v = r.value.trim();
@@ -138,7 +145,8 @@ export function checkDist(dist) {
   const ctlHtml = '<a href="/nope-control/">a</a><a href="#missing-id">c</a><img src="/' + (anyImg || 'x.webp') + '" srcset="/none-1.webp 1w, /' + (anyImg || 'none-2.webp') + ' 2w" alt="">'
     + '<a href="/">ok</a>' + (anyDir ? '<a href="/' + anyDir.replace(/index\.html$/, '') + '">ok2</a>' : '') + (anyCss ? '<link rel="stylesheet" href="/' + anyCss + '">' : '')
     + (dirNoSlash ? '<a href="' + dirNoSlash + '">d</a>' : '') + '<meta property="og:image" content="https://own-origin.invalid/assets/img/none-control.webp">'
-    + '<video preload="none" poster="/assets/img/none-poster-control.webp"><source src="/assets/video/none-control.mp4" type="video/mp4">' + (anyVideo ? '<source src="/' + anyVideo + '">' : '') + '</video>';
+    + '<video preload="none" poster="/assets/img/none-poster-control.webp"><source src="/assets/video/none-control.mp4" type="video/mp4">' + (anyVideo ? '<source src="/' + anyVideo + '">' : '') + '</video>'
+    + '<button data-open="no-such-panel">e</button><label for="no-such-field">f</label><p id="twice"></p><p id="twice"></p><p id="once"></p><p aria-labelledby="once"></p>';
   const p1 = checkFile(page, ctlHtml, cenv).problems;
   const p2 = checkFile('ctl/x.css', '.a{background:url("/none-3.webp")}.b{background:url(data:image/png;base64,AAAA)}', cenv).problems;
   const has = (ps, kind, value) => ps.some((p) => p.kind === kind && p.value === value);
@@ -151,7 +159,10 @@ export function checkDist(dist) {
     missingOwnOriginOgImage: has(p1, 'missing', 'https://own-origin.invalid/assets/img/none-control.webp'),
     missingVideoPoster: has(p1, 'missing', '/assets/img/none-poster-control.webp'),
     missingVideoSource: has(p1, 'missing', '/assets/video/none-control.mp4'),
-    validNotReported: !p1.some((p) => p.value === '/' || (anyCss && p.value === '/' + anyCss) || (anyImg && p.value === '/' + anyImg) || (anyDir && p.value === '/' + anyDir.replace(/index\.html$/, '')) || (anyVideo && p.value === '/' + anyVideo)),
+    missingPanel: has(p1, 'dead-fragment', '#no-such-panel'),
+    missingField: has(p1, 'dead-fragment', '#no-such-field'),
+    idTwice: has(p1, 'id-twice', 'twice'),
+    validNotReported: !p1.some((p) => p.value === '/' || p.value === 'once' || p.value === '#once' ||(anyCss && p.value === '/' + anyCss) || (anyImg && p.value === '/' + anyImg) || (anyDir && p.value === '/' + anyDir.replace(/index\.html$/, '')) || (anyVideo && p.value === '/' + anyVideo)),
   };
   control.fired = Object.values(control).every(Boolean);
   const byKind = broken.reduce((a, b) => { a[b.kind] = (a[b.kind] || 0) + 1; return a; }, {});
@@ -169,7 +180,7 @@ if (isMain) {
   console.log('external (listed, not fetched): ' + r.externalUrls.length + ' distinct URLs on ' + Object.keys(r.externalHosts).length + ' hosts: ' + Object.entries(r.externalHosts).map(([h, n]) => h + ' ' + n).join(', '));
   console.log('schemes: ' + JSON.stringify(r.schemes));
   for (const b of r.broken.slice(0, 25)) console.log('  BROKEN ' + b.file + '  ' + b.kind + ' ' + b.attr + '=' + b.value);
-  console.log('control: ' + (r.control.fired ? 'fired (8 planted defects reported, a missing video poster and video source included; "/", a page dir, a stylesheet, an image' + (r.servedVideos ? ' and a served video' : '') + ' not reported)' : 'DID NOT FIRE ' + JSON.stringify(r.control)));
+  console.log('control: ' + (r.control.fired ? 'fired (11 planted defects reported, a missing video poster and video source, a button for a missing panel and an id that stands twice included; "/", a page dir, a stylesheet, an image' + (r.servedVideos ? ' and a served video' : '') + ' not reported)' : 'DID NOT FIRE ' + JSON.stringify(r.control)));
   if (arg('--json')) fs.writeFileSync(path.resolve(arg('--json')), JSON.stringify(r, null, 1));
   process.exitCode = r.broken.length || !r.control.fired ? 1 : 0;
 }

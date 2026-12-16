@@ -1,5 +1,5 @@
 // build.mjs - High Grade redesign pitch: src/content/*.json -> static site in dist/ (or --out <dir> for a lane).
-//   MSYS_NO_PATHCONV=1 node src/build.mjs [--out dist] [--site-overrides <json file>]
+//   MSYS_NO_PATHCONV=1 node src/build.mjs [--out dist] [--site-overrides <json file>] [--features-off | --feature-off <name,name>]
 // --site-overrides: a JSON object shallow-merged over site.json before anything renders (tools/dark-parity.mjs uses it).
 // Node builtins + cwebp (webpmux optional) on PATH. Theme modules in src/theme/index.mjs MODULES each export
 // render(ctx) -> [{ path, html }]; path "/x/" writes x/index.html, "/404.html" writes 404.html. Exit 1 on an unknown
@@ -14,6 +14,7 @@ import { minifyCss } from './lib/minify-css.mjs';
 import { MODULES } from './theme/index.mjs';
 import { applyTones } from './lib/tones.mjs';
 import { CSS_ORDER, THEME_CSS } from './theme/shell.mjs';
+import { FEATURE_SHEETS, FEATURE_SCRIPTS, sheetsFor, scriptsFor, applyToLinks } from './theme/features.mjs';
 
 const argv = process.argv.slice(2);
 const argOf = (n, d) => { const i = argv.indexOf('--' + n); return i === -1 ? d : argv[i + 1]; };
@@ -35,6 +36,16 @@ if (overrides) {
 const theme = data.site.theme;
 if (theme !== undefined && theme !== 'dark' && !Object.keys(THEME_CSS).includes(theme)) fail(`site.json "theme" is ${JSON.stringify(theme)}, which is no theme: use ${Object.keys(THEME_CSS).map((t) => `"${t}"`).join(', ')} or "dark"`);
 const themeCss = THEME_CSS[theme] || [];
+// V4's switchable additions (src/content/features.json): --features-off builds without all of them, --feature-off without
+// the ones named, as if their switches were false
+if (argv.includes('--features-off')) data.features = {};
+for (const n of argOf('feature-off', '').split(',').filter(Boolean)) {
+  if (!data.features[n]) fail('--feature-off ' + n + ': no such feature in src/content/features.json');
+  data.features[n].on = false;
+}
+applyToLinks(data.features, data.ia);
+const featureCss = sheetsFor(data.features);
+const featureJs = scriptsFor(data.features);
 const noSheet = themeCss.filter((f) => !fs.existsSync(path.join(ROOT, 'src/styles', f + '.css')));
 if (noSheet.length) fail(`the theme "${theme}" is missing ${noSheet.map((f) => `src/styles/${f}.css`).join(', ')}`);
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -56,13 +67,15 @@ function copyDir(src, dst, filter = () => true) {
 
 // ---------- static assets ----------
 const THEME_FILES = Object.values(THEME_CSS).flat();
-const cssFiles = [...CSS_ORDER, ...themeCss].filter((f) => fs.existsSync(path.join(ROOT, 'src/styles', f + '.css')));
+const cssFiles = [...CSS_ORDER, ...themeCss, ...featureCss].filter((f) => fs.existsSync(path.join(ROOT, 'src/styles', f + '.css')));
 fs.mkdirSync(path.join(OUT, 'assets/css'), { recursive: true });
 for (const f of cssFiles) fs.writeFileSync(path.join(OUT, 'assets/css', f + '.css'), minifyCss(fs.readFileSync(path.join(ROOT, 'src/styles', f + '.css'), 'utf8')));
-const extraCss = fs.readdirSync(path.join(ROOT, 'src/styles')).filter((f) => f.endsWith('.css') && ![...CSS_ORDER, ...THEME_FILES].includes(f.replace(/\.css$/, '')));
+const extraCss = fs.readdirSync(path.join(ROOT, 'src/styles')).filter((f) => f.endsWith('.css') && ![...CSS_ORDER, ...THEME_FILES, ...FEATURE_SHEETS].includes(f.replace(/\.css$/, '')));
 if (extraCss.length) console.warn('warning: stylesheets not in CSS_ORDER are not linked: ' + extraCss.join(', '));
 fs.mkdirSync(path.join(OUT, 'assets/js'), { recursive: true });
-const jsFiles = fs.readdirSync(path.join(ROOT, 'src/scripts')).filter((f) => f.endsWith('.js'));
+const jsFiles = fs.readdirSync(path.join(ROOT, 'src/scripts')).filter((f) => f.endsWith('.js') && (!FEATURE_SCRIPTS.includes(f) || featureJs.includes(f)));
+const noScript = featureJs.filter((f) => !jsFiles.includes(f));
+if (noScript.length) console.warn('warning: feature scripts not written yet: ' + noScript.join(', '));
 // {{name}} in a script is replaced by the string site.json holds under that name
 for (const f of jsFiles) {
   const text = fs.readFileSync(path.join(ROOT, 'src/scripts', f), 'utf8').replace(/\{\{(\w+)\}\}/g, (m, k) => {
@@ -91,8 +104,14 @@ fs.mkdirSync(path.join(ROOT, 'assets/generated'), { recursive: true });
 scanGenerated();
 
 // ---------- render ----------
+// The forms send nothing, but with scripts off the browser reloads the page with every named field in the address
+// (?name=...&email=...), where it stays in the history. So the fields of a [data-demo-form] lose their names at the very
+// end: the templates find a field by its name, and nothing else needs one (labels, autofill and the browser's own checks
+// work without). Version 2 itself, the dark look without one addition, keeps its pages byte for byte.
+const isV2 = !themeCss.length && !Object.values(data.features).some((f) => f && f.on);
+const nameless = (html) => html.replace(/<form\b[^>]*\sdata-demo-form\b[\s\S]*?<\/form>/g, (form) => form.replace(/(<(?:input|select|textarea|button)\b[^>]*?)\sname="[^"]*"/g, '$1'));
 const pages = new Map();
-const ctx = { ...data, cssFiles, jsFiles, out: OUT, pages };
+const ctx = { ...data, cssFiles, jsFiles, featureJs: featureJs.filter((f) => jsFiles.includes(f)), out: OUT, pages };
 for (const name of MODULES) {
   const file = path.join(ROOT, 'src/theme', name + '.mjs');
   if (!fs.existsSync(file)) { console.warn('warning: template module not written yet: ' + name); continue; }
@@ -105,7 +124,8 @@ for (const name of MODULES) {
     if (!p || typeof p.path !== 'string' || typeof p.html !== 'string') fail('template ' + name + ' returned a page without path/html');
     if (pages.has(p.path)) fail(`duplicate page path ${p.path} (${pages.get(p.path).from} and ${name})`);
     let html = p.html;
-    if (data.site.theme === 'bw') { try { html = applyTones(html, p.path); } catch (e) { fail(e.message); } }
+    if (data.site.theme === 'bw') { try { html = applyTones(html, p.path, data.features); } catch (e) { fail(e.message); } }
+    if (!isV2) html = nameless(html);
     pages.set(p.path, { ...p, html, from: name });
   }
 }

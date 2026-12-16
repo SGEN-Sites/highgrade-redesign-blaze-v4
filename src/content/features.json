@@ -1,0 +1,15 @@
+{
+  "_note": "V4's additions of December 2026. Each one has its own switch: \"on\": false takes it out of every page at the next build. With all of them off the pages are V2's again (node tools/dark-parity.mjs proves it). The texts and times a feature needs sit beside its switch.",
+  "deals": { "on": true, "view": "days", "switcher": true, "_": "the week's deals above the home hero, on /deals/ and in the menu's banner. view: days (a carousel, one day at a time) or week (seven days side by side). switcher: the preview-only control that shows both; take it out once one is picked" },
+  "dealStrip": { "on": true, "_": "today's deal in one slim line under the menu bar, on every page but the home page" },
+  "announcement": { "on": true, "id": "hiring", "text": "High Grade is now hiring.", "cta": "Apply here", "href": "/careers/#application", "_": "the bar above the top bar. Give a new message a new id, so visitors who closed the last one see it" },
+  "careers": { "on": true, "tag": "Now hiring", "_": "the Careers link in the footer stands out" },
+  "rewardsPopup": { "on": true, "afterSeconds": 8, "_": "the rewards sign-up that opens once per visit, after the 21+ answer and the cookie choice" },
+  "leadMagnets": { "on": true, "_": "\"Remind me of this deal\" on each day's deal, and the first-customer offer inside the shop menu" },
+  "rewards": { "on": true, "_": "how points work and the rewards table on /rewards/" },
+  "access": { "on": true, "_": "the accessibility button and its panel" },
+  "account": { "on": true, "href": "/my-account/", "_": "the My account page; every My account link leads there" },
+  "events": { "on": true, "_": "the month calendar on /events/" },
+  "doctor": { "on": true, "_": "the partner doctor's place on /getting-a-medical-card/" },
+  "ageWeek": { "on": true, "days": 7, "_": "how long a 21+ answer is remembered" }
+}

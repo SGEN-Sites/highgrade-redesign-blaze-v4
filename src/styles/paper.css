@@ -7,6 +7,8 @@
    The header, menus, footer, sign-up and brand bands never get the class and stay black. The deal bands stay black too,
    except the one on /about-us/, which is white.
      1 white tokens   2 grounds and panes   3 islands   4 black chrome over white   5 shared components
+     6 buttons use the space they have   7 print   8 full rows, even cards, nothing cut
+   Sections 1 to 5 are colour; 6 to 8 hold on the black sections and the footer too.
    Page parts live in paper-home, -menu, -product, -pages and -reading.css. They use these tokens and never re-declare them.
    Contrast on #fff: #0a0a0a 19.8:1, #3d3d3d 10.9:1, #555 7.5:1, #6b6b6b 5.3:1 (the lightest text), #a8375a 6.3:1,
    ember #bc2426 6.1:1, #8a8a8a 3.5:1 (the lightest edge of something you press or type in). */
@@ -68,9 +70,6 @@
 :is(.band--paper, .m-panel) .glass--strong { background-color: var(--glass-bg-strong); }
 /* shop.css sets its phone fill one level deeper. The photo tiles (3) are left out: they would turn grey under light words */
 @media (max-width: 760px) { .s-page main .band--paper .glass:where(:not(.h-cat, .h-guide, .p-cat, .p-post)) { background-color: var(--glass-bg); } }
-/* print and PDF ignore the mask that leaves only the edge of this layer, and on white the layer is solid grey: it would
-   cover the words of every lit pane */
-@media print { .glass--lit::before { content: none; } }
 :is(.band--paper, .m-panel) .accent { color: var(--accent-word); }
 /* a product cut-out that hangs from a black hero into the white section below it lies half on white: the soft shadow */
 .band:has(+ .band--paper) .protrude { --shadow-cut: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.22)); }
@@ -129,6 +128,8 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+.toast { pointer-events: none; } /* it holds nothing to press, and at 1440x900 "Added to cart" stands on the photo's zoom button */
 
 /* ======================================================================== 5. shared components */
 /* the colours components.css writes straight into its rules. --ink-4 is the hairline of a pane, --ink-5 the edge of
@@ -198,3 +199,60 @@
 /* the ring is black on white through --sun. A photo tile that is a link is black itself, but its ring lies around it, on
    the white. A post card only holds a link: its ring is in paper-pages.css */
 .band--paper :is(.h-cat, .h-guide, .p-cat):focus-visible { outline-color: #0a0a0a; }
+
+/* ======================================================================== 6. buttons use the space they have */
+/* Left alone: the header and the bars above it, the week's deals, dialogs and panels (they have rules of their own).
+   tools/feature-checks/buttons.mjs measures every page. */
+
+/* a form's button is as wide as its fields, at every width */
+.demo-form .demo-form__btn { justify-self: stretch; }
+
+/* phones: a row fills its line. Every button starts at half the row and grows. Two whose labels fit their half stand side
+   by side, equally wide; a longer label asks for more than half, and then each has a line of its own, as wide as the row.
+   With larger text a label grows until the longest one fills its row on a 320px screen, and no further */
+@media (max-width: 720px) {
+  .btn-row:where(:not(dialog *, .age-gate *, .h-week *, .s-week *)) { align-items: stretch; gap: 10px; width: 100%; }
+  .btn-row:where(:not(dialog *, .age-gate *, .h-week *, .s-week *)) > .btn { flex: 1 0 calc(50% - 5px); min-width: max-content; padding-inline: 12px; font-size: min(0.9375rem, 4.7vw); }
+  .btn-row > .btn--sm { font-size: 0.8125rem; }
+  .demo-form .demo-form__btn { padding-inline: 12px; }
+  :is(.h-deals__cta, .m-none > .btn) { width: 100%; } /* alone on their line */
+  .p-hero__text { max-width: none; } /* 640px in pages.css: its buttons would end 22px before the edge of a 720px screen */
+}
+
+/* ======================================================================== 7. print */
+@media print {
+  /* a block that was not scrolled to yet would print 28px low, or blank in the first seconds */
+  html.js [data-reveal] { opacity: 1; translate: none; scale: none; filter: none; transition: none; }
+  html.js [data-depth] { transform: none; } /* cut-outs stand still: how far they drift depends on the scrolling */
+  /* only there to be pressed. All but the announcement are fixed to the window, so they would print on every sheet, the
+     cookie card on top of the words; the room the page keeps for that card goes with it */
+  .skip, .announce, .a11y-btn, .cookie-bar, html.js .h-week .dv-bar { display: none; } /* the last: the control that shows both deal views */
+  html.cookie-bar-open body { padding-bottom: 0; }
+  /* print and PDF ignore the mask that leaves only the edge of this layer, and on white the layer is solid grey: it would
+     cover the words of every lit pane */
+  .glass--lit::before { content: none; }
+}
+
+/* ======================================================================== 8. full rows, even cards, nothing cut */
+/* blog: four guides made a row of three and one alone. Two and two, and all four side by side where their titles fit */
+@media (min-width: 1024px) { .p-posts:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .p-posts:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* shop: the brand with a name of two lines made the last card of the row taller than the others */
+.m-brands { grid-auto-rows: 1fr; }
+.m-brands > li { display: grid; }
+@media (min-width: 761px) and (max-width: 1199.98px) { /* three to a row: what is left for the last row fills it */
+  .m-brands { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .m-brands > li { grid-column: span 2; }
+  .m-brands > li:is(:nth-child(3n+1):nth-last-child(2), :nth-child(3n+2):last-child) { grid-column: span 3; }
+  .m-brands > li:nth-child(3n+1):last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) { /* about: "Shop concentrates" was longer than its tile. On the smallest phones the words get the room, not the arrow */
+  .p-cat .p-cat__more { gap: 6px; font-size: 0.8125rem; letter-spacing: 0.04em; }
+  .p-cat__more > .ico { width: 16px; height: 16px; }
+}
+@media (max-width: 359.98px) { .p-cat__more > .ico { display: none; } .p-cat__name { font-size: 5.8vw; } }
+@media (max-width: 359.98px) { .m-card__price strong { font-size: 0.875rem; white-space: nowrap; } } /* shop: "$44.0" and "0" on two lines */
+@media (max-width: 379.98px) { /* shop: beside "Concentrates" there is no room for "View all", so there it goes under the title */
+  .m-sec__head { flex-wrap: wrap; gap: 8px 18px; }
+  .m-sec__t { flex: 1 1 0; min-width: min-content; }
+}

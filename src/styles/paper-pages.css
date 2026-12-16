@@ -24,3 +24,4 @@
    motion.css brings a block in at under half its brightness, like a light going on. A white card would blink grey, so
    it only fades and rises; the black photo cards keep the light. */
 .band--paper :is(.p-deal, .p-offer, .p-empty)[data-reveal] { filter: none; }
+.band--paper .p-empty__ico { display: block; margin-inline: auto; } /* over its centred words */

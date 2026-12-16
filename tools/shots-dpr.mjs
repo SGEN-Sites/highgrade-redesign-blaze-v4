@@ -40,6 +40,8 @@ try {
     const p = await b.newPage({ width: s.w, height: s.h, mobile });
     await p.send('Emulation.setDeviceMetricsOverride', { width: s.w, height: s.h, deviceScaleFactor: s.dpr, mobile });
     if (mobile) await p.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    // the rewards sign-up that opens once per visit counts as seen, so it cannot come up in the middle of a run
+    await p.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{sessionStorage.setItem('highgrade-blaze-v4-rewards-popup','seen')}catch(e){}" });
     if (args.init) await p.send('Page.addScriptToEvaluateOnNewDocument', { source: String(args.init) });
     if (args['reduced-motion']) await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     const href = await p.goto(args.url, { settle: 700, timeout: 60000 });
