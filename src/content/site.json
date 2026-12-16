@@ -1,0 +1,335 @@
+{
+  "_note": "Brand facts. The source is the Figma design file the pitch started from (key Y7fNTMOYeH60Moy9WkweKp), dumped 2026-10-30 to facts/figma-dump.json; every value carries the Figma node it came from. The one exception (CLIENT, 2026-12-09): gbp, contact.address and contact.phone come from High Grade's Google Business Profile, each with its source. 'status: unconfirmed' values are placeholders or conflicts in the mockup: never render them as facts (see docs/OPEN-DECISIONS.md). Nothing here comes from the site whose architecture was adopted. OWNER, 2026-12-07: High Grade is a storefront and does not deliver. The mockup was laid out as a delivery service, so its tagline, its delivery hours, its list of delivery areas, its region (taken from that list) and its 'Top products' delivery links are not used, and no page may say or suggest delivery (src/build.mjs refuses a build that does).",
+  "name": "High Grade",
+  "wordmark": "HIGH GRADE",
+  "origin": "https://sgen-sites.github.io/highgrade-redesign-blaze-v4",
+  "theme": "bw",
+  "ageGateKey": "highgrade-age-ok",
+  "cookieKey": "highgrade-blaze-v4-cookie-consent",
+  "cartKey": "highgrade-blaze-v4-cart",
+  "privacy": {
+    "effective": "December 9, 2026",
+    "source": "CLIENT, 2026-12-09: a privacy policy page, linked from the footer. Plain-language copy written to the site as built (its forms, browser storage, no analytics or ad cookies, no third-party loads); for counsel to review before launch"
+  },
+  "gbp": {
+    "name": "High Grade Weed Dispensary Brentwood",
+    "h1Lines": [
+      "High Grade",
+      "Weed Dispensary",
+      "Brentwood"
+    ],
+    "url": "https://www.google.com/maps/place/High+Grade+Weed+Dispensary+Brentwood/data=!4m2!3m1!1s0x0:0xe190f085260bfc91",
+    "opens": "Opens Dec 18",
+    "hours": null,
+    "read": "2026-12-09",
+    "source": "CLIENT, 2026-12-09 (relayed by the owner): the home H1 is the profile's name, and the address and phone are the profile's. The profile listed no hours on 2026-12-09 ('Opens Dec 18'), so hours.pickup stays the mockup's."
+  },
+  "tagline": {
+    "lines": [
+      "Premium Cannabis",
+      "Order Ahead",
+      "Pick Up In Store"
+    ],
+    "source": "storefront wording (owner, 2026-12-07: High Grade is a storefront). Replaces the tagline of Figma 519:2 (y 6829-7012)"
+  },
+  "hours": {
+    "pickup": {
+      "label": "Pick-up",
+      "value": "8 AM - 10 PM",
+      "source": "Figma 519:2 y 869/998"
+    },
+    "footerWeekly": {
+      "value": "Monday - Saturday: XX am-XX pm / Sunday: XX am- XX pm",
+      "status": "unconfirmed",
+      "why": "placeholder XX values in the mockup footer; never render"
+    }
+  },
+  "categories": [
+    {
+      "slug": "flower",
+      "label": "Flower",
+      "plural": "Flowers",
+      "viewAll": "view all flowers",
+      "source": "Figma 519:2 menu bar + section heads"
+    },
+    {
+      "slug": "pre-rolls",
+      "label": "Pre-rolls",
+      "plural": "Pre-rolls",
+      "viewAll": "view all pre-rolls",
+      "source": "Figma 519:2"
+    },
+    {
+      "slug": "vapes",
+      "label": "Vapes",
+      "plural": "Vapes",
+      "viewAll": "view all vapes",
+      "source": "Figma 519:2"
+    },
+    {
+      "slug": "concentrates",
+      "label": "Concentrates",
+      "plural": "Concentrates",
+      "source": "Figma 519:2 menu bar"
+    },
+    {
+      "slug": "medical",
+      "label": "Medical",
+      "plural": "Medical",
+      "source": "Figma 519:2 menu bar"
+    }
+  ],
+  "menuBar": [
+    "Flower",
+    "Pre-rolls",
+    "Vapes",
+    "Concentrates",
+    "Deals",
+    "Medical"
+  ],
+  "products": [
+    {
+      "id": "watermelon-sherbert",
+      "name": "High 90's Watermelon Sherbert Flower 3.5G",
+      "nameLines": [
+        "High 90's",
+        "Watermelon",
+        "Sherbert",
+        "Flower 3.5G"
+      ],
+      "brand": "High 90's",
+      "category": "flower",
+      "price": "$54.00 each",
+      "photo": "watermelon-sherbet.webp",
+      "source": "Figma 519:2 product cards (name and price as written, 'Sherbert' spelling kept)"
+    },
+    {
+      "id": "crescendo",
+      "name": "THC Design Crescendo",
+      "nameLines": [
+        "THC Design",
+        "Crescendo"
+      ],
+      "brand": "THC Design",
+      "category": "flower",
+      "price": "$60.00 each",
+      "photo": "thc-crescendo.webp",
+      "source": "Figma 519:2 product cards"
+    }
+  ],
+  "productPhotos": {
+    "_note": "Client art from the Figma file (product photos on transparent backgrounds). Names below are only what the packaging/layer shows; no price or claim is attached to the two extra photos.",
+    "watermelon-sherbet.webp": {
+      "alt": "High 90's Watermelon Sherbert flower jar with a cured bud",
+      "figma": "Watermelon-Sherbet 2"
+    },
+    "thc-crescendo.webp": {
+      "alt": "THC Design Crescendo flower pouch with a cured bud",
+      "figma": "THC Crescendo"
+    },
+    "high-90s-preroll-pack.webp": {
+      "alt": "High 90's pre-roll pack with strawberries",
+      "figma": "file (52) 1"
+    },
+    "crescendo-jar.webp": {
+      "alt": "THC Design Crescendo jar with cured buds",
+      "figma": "file (53) 1"
+    }
+  },
+  "brandsOnMenu": [
+    {
+      "name": "High 90's",
+      "source": "Figma 519:2 product names"
+    },
+    {
+      "name": "THC Design",
+      "source": "Figma 519:2 product names"
+    }
+  ],
+  "deals": [
+    {
+      "id": "flower-25",
+      "big": "25% OFF",
+      "what": "Flowers",
+      "source": "Figma 519:2 y 5261-5509",
+      "note": "one display shape for every deal (operator, 2026-10-30): big = number + OFF, what = the label"
+    },
+    {
+      "id": "crescendo-10",
+      "big": "10% OFF",
+      "what": "Crescendo flowers",
+      "source": "Figma 519:2 y 5669-5864",
+      "note": "one display shape for every deal (operator, 2026-10-30): big = number + OFF, what = the label"
+    },
+    {
+      "id": "prerolls-25",
+      "big": "25% OFF",
+      "what": "All pre-rolls",
+      "source": "Figma 519:2 y 6103-6253 (mockup typo 'ALL PRE-PREROLLS' corrected to 'All pre-rolls')",
+      "note": "one display shape for every deal (operator, 2026-10-30): big = number + OFF, what = the label"
+    }
+  ],
+  "firstCustomer": {
+    "title": "Get 25% off",
+    "sub": "First customer",
+    "fields": [
+      "Name",
+      "Email"
+    ],
+    "button": "Submit",
+    "source": "Figma 519:2 y 4572-4777"
+  },
+  "referral": {
+    "title": "Refer a friend, get a free eighth of premium flower",
+    "titleLines": [
+      "Refer A friend,",
+      "Get A Free Eighth",
+      "of Premium Flower"
+    ],
+    "fields": [
+      "Name",
+      "Email",
+      "ZIP code"
+    ],
+    "button": "Sign-up",
+    "offer": "Get a free eighth of premium flower",
+    "offerNote": "the title without its 'Refer a friend,' lead, for a card or slide that already says 'Refer a friend' (CLIENT, 2026-12-09: refer-a-friend is an offer on /deals/, not a reward)",
+    "source": "Figma 519:2 y 4088-4276",
+    "conflict": "the mockup footer link says 'Refer a friend (get $20)'; the two offers differ - keep the in-page offer as the headline, show the footer link text as written, flag in OPEN-DECISIONS"
+  },
+  "insider": {
+    "title": "Sign-up for deals & updates!",
+    "body": "Don't miss out on special offers and limited-editions. Sign-up to become an insider.",
+    "fields": [
+      "Name",
+      "Email",
+      "ZIP code"
+    ],
+    "button": "Sign-up",
+    "source": "Figma 519:2 y 7317-7494"
+  },
+  "rewardsSignup": {
+    "kicker": "Rewards",
+    "title": "Join High Grade Rewards",
+    "titleLines": [
+      "Join",
+      "High Grade",
+      "Rewards"
+    ],
+    "body": "Don't miss out on rewards, special offers and limited editions. Sign up to become a member.",
+    "fields": [
+      "Name",
+      "Email",
+      "ZIP code"
+    ],
+    "button": "Sign-up",
+    "source": "CLIENT, 2026-12-09 (relayed by the owner): rewards is a sign-up form, not refer-a-friend, and the 25%-off first-customer offer is a deal. The home page's bottom form and the /rewards/ page are this sign-up; fields and button are the mockup's sign-up form (Figma 519:2 y 7317-7494). No rewards mechanics (points, amounts) are stated."
+  },
+  "contact": {
+    "heading": "Contact us",
+    "address": {
+      "line": "12071 Wilshire Blvd, Los Angeles, CA 90025",
+      "status": "confirmed",
+      "source": "High Grade's Google Business Profile (gbp.url), read 2026-12-09; replaces the mockup's Santa Ana street, which was never the store's"
+    },
+    "license": {
+      "value": "1234567890",
+      "status": "unconfirmed",
+      "why": "placeholder licence number in the mockup; never render a licence number"
+    },
+    "phone": {
+      "display": "(310) 866-3641",
+      "tel": "+13108663641",
+      "source": "High Grade's Google Business Profile (gbp.url), read 2026-12-09: +1 310-866-3641"
+    },
+    "email": null
+  },
+  "footer": {
+    "quickLinks": [
+      "Home",
+      "Shop",
+      "About",
+      "Events",
+      "Contact",
+      "Careers",
+      "Application",
+      "FAQ",
+      "Refer a friend (get $20)",
+      "My account",
+      "Disclaimer"
+    ],
+    "legal": [
+      "Terms & Conditions",
+      "Privacy Policy"
+    ],
+    "copyright": "BY High Grade. All Rights Reserved.",
+    "source": "Figma 519:2 footer y 7767-8299 and Frame 1 footer"
+  },
+  "nav": {
+    "figmaDesktop": [
+      "Home",
+      "Shop",
+      "About",
+      "Events",
+      "Careers",
+      "FAQ",
+      "Contact us"
+    ],
+    "figmaMobile": [
+      "Home",
+      "Shop",
+      "About",
+      "Events",
+      "Contact",
+      "Careers",
+      "Application",
+      "FAQ",
+      "Login"
+    ],
+    "source": "Figma 1:2 'Frame 1' header; 307:1620 'Mobile Slide'"
+  },
+  "caLaw": {
+    "_note": "General California law, NOT brand facts. The only law statements any page may make; each with its official source. Not legal advice.",
+    "reviewed": "October 2026",
+    "facts": [
+      {
+        "text": "Adults 21 and older can buy cannabis from state-licensed retailers with a valid government-issued photo ID.",
+        "source": "https://cannabis.ca.gov/consumers/whats-legal/"
+      },
+      {
+        "text": "Adults 21 and older may possess up to 28.5 grams of cannabis and up to 8 grams of concentrated cannabis.",
+        "source": "California Health and Safety Code 11362.1"
+      },
+      {
+        "text": "Medicinal cannabis customers must be 18 or older and hold a valid physician's recommendation.",
+        "source": "California Business and Professions Code 26140"
+      },
+      {
+        "text": "Smoking or vaping cannabis anywhere tobacco smoking is banned, and consuming cannabis in public places, is not allowed.",
+        "source": "California Health and Safety Code 11362.3"
+      },
+      {
+        "text": "Never drive impaired; cannabis in a vehicle must be in a sealed container or the trunk.",
+        "source": "California Vehicle Code 23152, 23222"
+      },
+      {
+        "text": "Check that a business is licensed before you buy: the state lists every licence holder.",
+        "source": "https://search.cannabis.ca.gov/"
+      }
+    ],
+    "mmic": [
+      {
+        "text": "California's Medical Marijuana Identification Card (MMIC) program is voluntary and run by county health departments under the California Department of Public Health.",
+        "source": "https://www.cdph.ca.gov/Programs/CHSI/Pages/MMICP-Information.aspx"
+      },
+      {
+        "text": "Applying for an MMIC requires a physician's recommendation for medicinal cannabis.",
+        "source": "https://www.cdph.ca.gov/Programs/CHSI/Pages/MMICP-Information.aspx"
+      },
+      {
+        "text": "Purchases of medicinal cannabis by a qualified patient with a valid MMIC are exempt from sales and use tax (cannabis excise tax still applies).",
+        "source": "https://www.cdtfa.ca.gov/industry/cannabis/"
+      }
+    ]
+  }
+}

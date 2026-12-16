@@ -1,0 +1,200 @@
+/* paper.css - the white half of the black-and-white look. Only linked when site.json says "theme": "bw" (THEME_CSS in
+   src/theme/shell.mjs); without it the site is the dark one, unchanged.
+   src/lib/tones.mjs gives a section the class .band--paper. Everything on it turns white by re-declaring the colour
+   tokens of tokens.css on the section (and on the side panels, .m-panel). The platinum sections, .band--sun, work another
+   way: they leave the tokens alone and have a rule of their own for each component (components.css).
+   ISLANDS, the photo tiles and cards that stay black on a white section, set the same tokens back.
+   The header, menus, footer, sign-up and brand bands never get the class and stay black. The deal bands stay black too,
+   except the one on /about-us/, which is white.
+     1 white tokens   2 grounds and panes   3 islands   4 black chrome over white   5 shared components
+   Page parts live in paper-home, -menu, -product, -pages and -reading.css. They use these tokens and never re-declare them.
+   Contrast on #fff: #0a0a0a 19.8:1, #3d3d3d 10.9:1, #555 7.5:1, #6b6b6b 5.3:1 (the lightest text), #a8375a 6.3:1,
+   ember #bc2426 6.1:1, #8a8a8a 3.5:1 (the lightest edge of something you press or type in). */
+
+/* ======================================================================== 1. white tokens */
+.band--paper, .m-panel {
+  --ink-0: #ffffff;            /* grounds: one white, no near-whites that read as dirt */
+  --ink-1: #ffffff;
+  --ink-2: #ffffff;
+  --ink-3: #ffffff;
+  --ink-4: #e3e3e3;            /* hairlines (decoration only) */
+  --ink-5: #8a8a8a;            /* edges of controls and underlines, never text: the lightest text is #6b6b6b */
+  --bone: #0a0a0a;
+  --bone-2: #3d3d3d;
+  --bone-3: #555555;
+  --sun: #0a0a0a;              /* the accent on white is black: primary buttons, prices, selected states */
+  --sun-hot: #000000;
+  --sun-deep: #3d3d3d;
+  --sun-ink: #ffffff;          /* text on the accent */
+  --gold: #3d3d3d;
+  --rose-hot: #a8375a;         /* rose as text; --rose stays the soft pink for fills */
+  --accent-word: #6b6b6b;      /* the second tone of a two-tone headline: platinum's graphite */
+
+  --light-pool: none;          /* the key light is for black grounds */
+  --light-pool-soft: none;
+  --light-rose: none;
+  --light-beam: none;
+  --vignette: none;
+  --grain-opacity: 0;
+
+  --glass-bg: #ffffff;         /* a pane on white is white with a hairline: no smoke, no blur */
+  --glass-bg-strong: #ffffff;
+  --glass-sun: rgba(10, 10, 10, 0.03);
+  --glass-rose: rgba(237, 182, 194, 0.26);
+  --glass-blur: 0px;
+  --glass-sat: 100%;
+  --glass-border: #e3e3e3;
+  --glass-edge-lit: linear-gradient(#e3e3e3, #e3e3e3);
+  --glass-hi: inset 0 0 0 0 rgba(0, 0, 0, 0);
+
+  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --shadow-2: 0 10px 30px -12px rgba(0, 0, 0, 0.18);
+  --shadow-3: 0 24px 60px -24px rgba(0, 0, 0, 0.28);
+  --shadow-cut: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.22));
+  --rim-sun: drop-shadow(0 0 0 rgba(0, 0, 0, 0));   /* sits in filter lists, where "none" would void the whole list */
+  --glow-sun: 0 0 0 1px rgba(10, 10, 10, 0.14), 0 10px 30px -12px rgba(0, 0, 0, 0.2);
+
+  color-scheme: light;         /* native selects, scrollbars and autofill */
+}
+
+/* ======================================================================== 2. grounds and panes */
+.band--paper { background-color: var(--ink-0); color: var(--bone); }
+.band--paper::before, .band--paper::after { content: none; }
+.band--paper :is(.p-pool, .grain) { display: none; }          /* light pools and grain drawn as elements */
+.band--paper [data-spot] { --light-pool: none; }             /* components.css gives every [data-spot] its own pool */
+.m-panel { background: var(--ink-0); }
+/* mobile.css fills panes near-black on phones; on white a pane is its token at every width */
+:is(.band--paper, .m-panel) .glass { background-color: var(--glass-bg); }
+:is(.band--paper, .m-panel) .glass--strong { background-color: var(--glass-bg-strong); }
+/* shop.css sets its phone fill one level deeper. The photo tiles (3) are left out: they would turn grey under light words */
+@media (max-width: 760px) { .s-page main .band--paper .glass:where(:not(.h-cat, .h-guide, .p-cat, .p-post)) { background-color: var(--glass-bg); } }
+/* print and PDF ignore the mask that leaves only the edge of this layer, and on white the layer is solid grey: it would
+   cover the words of every lit pane */
+@media print { .glass--lit::before { content: none; } }
+:is(.band--paper, .m-panel) .accent { color: var(--accent-word); }
+/* a product cut-out that hangs from a black hero into the white section below it lies half on white: the soft shadow */
+.band:has(+ .band--paper) .protrude { --shadow-cut: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.22)); }
+
+/* ======================================================================== 3. islands: photo tiles and cards stay black */
+.band--paper :is(.h-cat, .h-guide, .p-cat, .p-post) {
+  --ink-0: #000000;
+  --ink-1: #050505;
+  --ink-2: #0c0c0c;
+  --ink-3: #161616;
+  --ink-4: #222222;
+  --ink-5: #505050;
+  --bone: #f6f2ea;
+  --bone-2: #cfc9bd;
+  --bone-3: #9e9789;
+  --sun: #d3d6db;
+  --sun-hot: #e0e3e9;
+  --sun-deep: #adb0b4;
+  --sun-ink: #0a0a0a;
+  --gold: #a5a7ac;
+  --rose-hot: #e28197;
+  --accent-word: #d3d6db;
+  --glass-bg: rgba(14, 14, 14, 0.46);
+  --glass-bg-strong: rgba(10, 10, 10, 0.72);
+  --glass-sun: rgba(211, 214, 219, 0.10);
+  --glass-rose: rgba(237, 182, 194, 0.10);
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --glass-edge-lit: linear-gradient(135deg, rgba(211, 214, 219, 0.75) 0%, rgba(211, 214, 219, 0.18) 22%, rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.02) 100%);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, 0.10), inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --shadow-cut: drop-shadow(0 30px 30px rgba(0, 0, 0, 0.75)) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.6));
+  --rim-sun: drop-shadow(-6px -4px 14px rgba(211, 214, 219, 0.28));
+  color-scheme: dark;
+  color: var(--bone);
+  background-color: #0b0b0b;   /* the dark look gets this black from the band behind the smoked pane; here it is white */
+}
+
+/* ======================================================================== 4. black chrome over white sections */
+/* the header's frost, the mega menus, the 21+ gate, the cookie card and the message were see-through over black pages;
+   over white they would turn grey, or let the words below show between their own, so they are opaque or nearly so.
+   Their shadows were made for black pages too, where they barely show: on white they were dark clouds */
+.site-header::before, .site-header.is-scrolled::before, .site-header.has-open-mega::before {
+  background-color: #050505;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.site-header.is-scrolled::before, .site-header.has-open-mega::before { box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.35); }
+@media (min-width: 1024px) {
+  .mega__panel { background-color: rgba(8, 8, 8, 0.97); box-shadow: var(--glass-hi), 0 18px 44px -18px rgba(0, 0, 0, 0.4); }
+}
+@media (max-width: 1023.98px) { .nav { box-shadow: -12px 0 44px rgba(0, 0, 0, 0.35); } }
+.age-gate { background-color: rgba(0, 0, 0, 0.92); }
+.age-gate .age-gate__card { background-color: rgba(10, 10, 10, 0.97); }
+.cookie-bar .cookie-bar__card, .toast {
+  --shadow-3: 0 18px 44px -18px rgba(0, 0, 0, 0.4);
+  background-color: #0a0a0a;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ======================================================================== 5. shared components */
+/* the colours components.css writes straight into its rules. --ink-4 is the hairline of a pane, --ink-5 the edge of
+   something you press or type in, --sun (black on white) the edge once the pointer or the keyboard is on it.
+   Right through their tokens alone: .btn--sm, .link-arrow, .kicker, .stat, .chip--sun, field labels, ::selection.
+   A black tile is a link or holds just one, so no button, chip, field or tinted pane sits on it (checked on all pages);
+   its arrow label goes by the tokens. */
+
+/* ---------- buttons: primary black, glass a light grey pane, ghost an outline ---------- */
+:is(.band--paper, .m-panel) .btn--sun::before { /* white light over a black button: softer, so the label stays readable */
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.24) 50%, rgba(255, 255, 255, 0) 100%);
+}
+:is(.band--paper, .m-panel) .btn--sun:where(:hover, :focus-visible):where(:not(:disabled)),
+:is(.band--paper, .m-panel) a.chip--sun:where(:hover, :focus-visible) { /* platinum brightens on black; black has to lighten */
+  background-color: #2b2b2b;
+  border-color: #2b2b2b;
+}
+:is(.band--paper, .m-panel) .btn--glass { /* the fill also replaces the near-black one phones get (mobile, pages, hubs.css) */
+  background-color: var(--glass-sun);
+  border-color: var(--ink-5);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:is(.band--paper, .m-panel) .btn--ghost { border-color: var(--bone-3); }
+:is(.band--paper, .m-panel) :is(.btn--glass, .btn--ghost):where(:hover, :focus-visible) {
+  color: var(--bone);
+  background-color: var(--ink-4);
+  border-color: var(--sun);
+}
+:is(.band--paper, .m-panel) :is(.btn--glass, .btn--ghost)::before { /* light cannot show on white: a soft shade crosses instead */
+  background: linear-gradient(100deg, rgba(10, 10, 10, 0) 0%, rgba(10, 10, 10, 0.08) 50%, rgba(10, 10, 10, 0) 100%);
+}
+
+/* ---------- chips: the selected and the --sun chip are black already and keep their own colours ---------- */
+:is(.band--paper, .m-panel) .chip:where(:not(.chip--sun, [aria-current])) { background-color: var(--glass-bg); border-color: var(--ink-5); }
+:is(.band--paper, .m-panel) :is(a, button).chip:where(:not(.chip--sun, [aria-current])):where(:hover, :focus-visible) {
+  color: var(--sun-hot);
+  background-color: var(--ink-4);
+  border-color: var(--sun);
+}
+
+/* ---------- tinted panes: soft grey for offers, soft rose for rewards, strongest at the top left, edged all round ---------- */
+:is(.band--paper, .m-panel) .glass--sun {
+  background-image: linear-gradient(140deg, rgba(10, 10, 10, 0.045) 0%, rgba(10, 10, 10, 0.01) 100%);
+  border-color: var(--glass-border);
+}
+:is(.band--paper, .m-panel) .glass--rose {
+  background-image: linear-gradient(140deg, var(--glass-rose) 0%, rgba(237, 182, 194, 0.1) 100%);
+  border-color: #f3cdd5;
+}
+:is(.band--paper, .m-panel) .glass--rose.glass--lit::before { background: #f3cdd5; }
+
+/* ---------- form fields ---------- */
+:is(.band--paper, .m-panel) .demo-form__input { background-color: var(--glass-bg-strong); border-color: var(--ink-5); }
+:is(.band--paper, .m-panel) .demo-form__input:hover { border-color: var(--bone-3); }
+:is(.band--paper, .m-panel) .demo-form__input:is(:focus, :focus-visible) {
+  background-color: var(--glass-bg-strong);
+  border-color: var(--sun);
+  outline: 2px solid var(--sun);   /* a real outline over the edge, so the ring also shows in forced colours */
+  outline-offset: -1px;
+  box-shadow: 0 0 0 4px var(--ink-4);
+}
+:is(.band--paper, .m-panel) .demo-form__note::before { box-shadow: none; }
+
+/* ---------- words and focus ---------- */
+:is(.band--paper, .m-panel) .accent--rose { color: var(--rose-hot); }
+/* the ring is black on white through --sun. A photo tile that is a link is black itself, but its ring lies around it, on
+   the white. A post card only holds a link: its ring is in paper-pages.css */
+.band--paper :is(.h-cat, .h-guide, .p-cat):focus-visible { outline-color: #0a0a0a; }

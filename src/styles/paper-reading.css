@@ -1,0 +1,46 @@
+/* paper-reading.css - the pages people read, on white: contact, FAQ, getting a medical card, the state laws, the legal
+   pages and the site map. Linked after paper.css, only in the black and white look. The white tokens of paper.css turn
+   the text, the cards and the icons over by themselves; this file holds what pages.css, hubs.css and components.css
+   draw in fixed light colours that only show on black. Colours only: nothing here changes a size or a position.
+     1 hero cut-outs on phones   2 cards on their way in   3 FAQ   4 facts and state cards   5 legal text   6 site map */
+
+/* ======================================================================== 1. hero cut-outs on phones (about, blog, events, FAQ) */
+/* the product at the foot of these black heroes stands partly on the white section below, where paper.css gives it the
+   soft shadow. Phones show it only about 100px wide: there a shadow of that size hangs around it as grey haze */
+@media (max-width: 720px) {
+  .p-hero__cut-img { filter: var(--rim-sun) drop-shadow(0 5px 7px rgba(0, 0, 0, 0.22)); }
+}
+
+/* ======================================================================== 2. cards on their way in */
+/* motion.css brings a block in from under half its brightness, like a light coming on over black. A white card would
+   blink grey on the way, so here it only fades and rises */
+.band--paper :is(.p-hours__item, .p-address, .p-contact__form, .p-faq__group, .p-fact, .p-state, .p-legal, .d-sm__group)[data-reveal] { filter: none; }
+
+/* ======================================================================== 3. FAQ */
+/* closed: a hairline between the questions and a ring around the plus that is dark enough to read as a button */
+.band--paper :is(.faq details, details.faq) { border-color: var(--ink-4); }
+.band--paper :is(.faq, details.faq) summary::after { border-color: var(--ink-5); }
+/* open: a black ring on grey, as any button in use has on white, around the plus that has turned into a cross */
+.band--paper :is(.faq details, details.faq)[open] > summary::after { border-color: var(--sun); background-color: var(--ink-4); }
+/* the question itself is black already, so under the pointer the ring answers */
+@media (hover: hover) and (pointer: fine) {
+  .band--paper :is(.faq, details.faq) summary:hover::after { border-color: var(--sun); }
+}
+
+/* ======================================================================== 4. facts and state cards */
+/* the smoke and dust pictures behind the facts are light drawn on black. On white their black would cover the whole
+   section in grey, so the layer goes; the facts stand on plain white */
+.band--paper .p-band__art { display: none; }
+/* a state card clips its content, and the lit edge that outlines the other cards with it: it keeps its own hairline */
+.band--paper .p-state { border-color: var(--glass-border); }
+
+/* ======================================================================== 5. legal text */
+/* black words in dark grey text are hard to tell apart as links; a clearly visible underline marks them */
+.band--paper .prose a { text-decoration-color: var(--ink-5); }
+.band--paper .prose a:hover { text-decoration-color: currentColor; }
+
+/* ======================================================================== 6. site map */
+.band--paper .d-sm__list a { border-bottom-color: var(--ink-4); }
+.band--paper .d-sm__list a:is(:hover, :focus-visible) { border-bottom-color: var(--sun); }
+/* the page you are on: graphite next to the black links, as it is platinum next to the cream ones on black */
+.band--paper .d-sm__list a[aria-current="page"] { color: var(--accent-word); }

@@ -1,0 +1,137 @@
+/* mobile.css - "NOIR PLATINUM" phone + tablet pass for the chrome and the shared components (FOUNDATION; loaded after
+   the lane sheets, before fix.css). The drawer itself lives in shell.css (below 1024 px). Here: lighter glass (blur
+   10 px), the type steps, 44 px tap targets, smaller protrusions and no sideways overflow. */
+
+/* ---------- tablets and phones ---------- */
+@media (max-width: 1023.98px) {
+  .footer__cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .footer__col--contact { grid-column: 1 / -1; }
+}
+
+/* ---------- phones ---------- */
+@media (max-width: 767.98px) {
+  :root {
+    --glass-blur: 10px;
+    --header-main-h: 64px;
+    --section-y: clamp(56px, 14vw, 80px);
+    --fs-mega: clamp(3rem, 15.5vw, 4.4rem);
+    --fs-1: clamp(2.6rem, 12vw, 3.4rem);
+    --fs-2: clamp(2.1rem, 9.5vw, 2.7rem);
+    --fs-3: clamp(1.45rem, 6vw, 1.75rem);
+    --lh-display: 0.9;
+  }
+  body { font-size: 1rem; }
+
+  /* utility bar: one line, promo + CTA */
+  .utility { font-size: 0.8125rem; }
+  .utility__inner { min-height: 34px; justify-content: space-between; }
+  .utility__promo { gap: 8px; width: 100%; justify-content: space-between; }
+  .utility__spark { display: none; }
+  .utility__text { font-size: 0.8125rem; letter-spacing: 0; }
+  .utility__cta { font-size: 0.8125rem; letter-spacing: 0.06em; min-height: 34px; }
+  .utility__cta .ico { display: none; }
+
+  /* main bar */
+  .brand__logo { height: 38px; }
+  .header-cta { min-height: 44px; padding: 0 16px; font-size: 0.8125rem; letter-spacing: 0.06em; }
+  .nav-toggle { width: 44px; height: 44px; }
+  .nav { padding: 0 18px 32px; }
+  .nav__link { font-size: 1.8rem; }
+  .mega__groups { grid-template-columns: minmax(0, 1fr); }
+  .mega__card { grid-template-columns: 96px minmax(0, 1fr); }
+  .mega__card-t { font-size: 1.35rem; }
+
+  /* type steps: through the size tokens, so a lane's own explicit sizes still win */
+  .lede { font-size: 1.0625rem; }
+  .kicker { font-size: 0.8125rem; letter-spacing: 0.14em; gap: 10px; }
+  .kicker::before { width: 22px; }
+
+  /* 44 px tap targets */
+  .btn { min-height: 48px; padding: 0 22px; }
+  .btn--sm { min-height: 44px; }
+  .btn-row .btn { flex: 0 1 auto; }
+  .chip { min-height: 44px; padding: 0 16px; }
+  .link-arrow { min-height: 44px; text-wrap: balance; } /* a two-line label breaks at a space ("VIEW ALL / PRE-ROLLS"), not its hyphen */
+  .crumbs a { min-height: 44px; }
+  .crumbs li { font-size: 0.8125rem; }
+  .footer__links a, .footer__legal-links a { min-height: 44px; }
+  .pcard__add { width: 48px; height: 48px; }
+  .rotator__dot { width: 44px; height: 44px; }
+  :is(.faq, details.faq) summary { min-height: 60px; }
+
+  /* glass: lighter blur on phones (the token above), slimmer padding in shared panes */
+  .glass { box-shadow: var(--glass-hi), var(--shadow-1); }
+  .glass--lift:hover, .glass--lift:focus-within { transform: none; }
+
+  /* depth: smaller protrusions, never sideways overflow */
+  .protrude { max-width: 52vw; }
+  .pcard { padding: 16px 18px 20px; }
+  .pcard__name { font-size: 1.6rem; }
+
+  /* footer */
+  .footer__top { align-items: flex-start; }
+  .footer__cta { width: 100%; }
+  .footer__cta .btn { flex: 1 1 auto; }
+  .footer__cols { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .footer__links { gap: 0; }
+  .footer__legal { flex-direction: column; align-items: flex-start; }
+  .footer__tel a, .p-address__tel { display: inline-flex; align-items: center; min-height: 44px; }
+  .footer__tel a .ico { margin-top: 0; }
+
+  /* gate */
+  .age-gate__card { padding: 28px 22px; }
+  .age-gate__actions { width: 100%; }
+  .age-gate__actions .btn { flex: 1 1 0; min-width: 0; }
+
+  /* toast above the phone's home bar */
+  .toast { bottom: max(16px, env(safe-area-inset-bottom)); font-size: 0.875rem; }
+}
+
+/* ---------- small phones ---------- */
+@media (max-width: 379.98px) {
+  .header-cta { padding: 0 12px; }
+  .brand__logo { height: 34px; }
+}
+
+/* ---------- touch screens: no hover-only lifts that stick after a tap ---------- */
+@media (hover: none) {
+  .pcard:hover { transform: none; }
+  .pcard:hover .pcard__media .cut { transform: none; filter: var(--rim-sun) var(--shadow-cut); }
+}
+
+/* ---------- phones, mobile pass 2026-10-30 (SHELL lane): first screen, tap targets, glass policy, rhythm. Every rule
+   sits inside this query, so desktop and tablet render exactly as before. ---------- */
+@media (max-width: 720px) {
+  /* 1. Chrome: the promo line folds into the drawer (shell.mjs prints it there as .nav__promo), so the first screen
+     starts with the 64 px main bar, the only thing that stays on screen while scrolling. */
+  :root { --utility-h: 0px; --section-y: clamp(40px, 11vw, 60px); }
+  .utility { display: none; }
+  .nav__promo { display: flex; }
+
+  /* 2. Tap targets of at least 44 x 44 px (padding and min sizes, never bigger type) */
+  .brand { min-height: 44px; padding-block: 0; }
+  .crumbs a { min-width: 44px; }
+  .footer__links a, .footer__legal-links a { min-width: 44px; min-height: 44px; }
+
+  /* 3. Glass policy: on phones a pane is an opaque smoked fill with its lit edge, not a live blur (a blur per card
+     costs a GPU layer each while scrolling). Kept frosted: the header, the drawer, the mega panels inside it, the
+     21+ gate and dialogs. A lane keeps ONE hero pane frosted with a more specific selector of its own. */
+  .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(16, 16, 16, 0.92); }
+  .glass--strong { background-color: rgba(10, 10, 10, 0.94); }
+  .btn--glass { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(30, 30, 30, 0.92); }
+  .mega__panel.glass { background-color: rgba(255, 255, 255, 0.03); }
+  .age-gate__card.glass, [role="dialog"].glass { background-color: rgba(8, 8, 8, 0.82); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); }
+
+  /* 4. Shorter pages: the shared rhythm (the section token above), the breadcrumb bar and the footer */
+  .crumbs-bar { padding-block: 2px; }
+  .site-footer { padding-top: 40px; }
+  .footer__top { gap: 20px; padding-bottom: 28px; }
+  .footer__brand { gap: 12px; }
+  .footer__cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; padding-block: 28px; }
+  .footer__h { margin-bottom: 6px; }
+  .footer__links a { line-height: 1.3; }
+  .footer__hours { margin-top: 14px; }
+  .footer__legal { gap: 6px; padding-block: 14px; }
+  .footer__legal-links { gap: 0 18px; }
+  .footer__mark { margin-top: 0; }
+}

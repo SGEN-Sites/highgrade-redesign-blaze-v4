@@ -1,0 +1,45 @@
+/* paper-product.css - a product's own page on white. Product pages are white from top to bottom (src/lib/tones.mjs).
+   Loaded after paper.css and built on its white tokens, which are used here and never re-declared. Colour only: every
+   size, space and position is menu.css's. Text, icons and the price follow the tokens by themselves; what stands here
+   is what menu.css paints in fixed colours for the black look.
+     1 photo pane   2 facts and links   3 price box and stepper   4 phones: the buy row   5 the line above "More ..."
+   "Add to cart" is .btn--sun (paper.css); the cards under "More ...", the note and the panels are paper-menu.css's. */
+
+.band--paper .m-prod {
+  --p-floor: radial-gradient(closest-side, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.32) 40%, rgba(0, 0, 0, 0.1) 74%, rgba(0, 0, 0, 0) 100%); /* the shadow a product stands on */
+  --p-lift: 0 -8px 16px -10px rgba(0, 0, 0, 0.22);   /* upward: the buy row floating over the page */
+}
+
+/* ======================================================================== 1. photo pane */
+/* a white card; the light that stood behind the product on black is gone, a soft shadow under it does that work */
+.band--paper .m-prod__media { border-color: var(--ink-4); background: var(--ink-0); box-shadow: var(--shadow-2); }
+.band--paper .m-prod__img { filter: var(--shadow-cut); }
+/* the drawn sample packs (files named sample-...) have the floor they stand on in the picture itself; the brand photos
+   are bare cut-outs and would hover, so the same floor is painted behind them, at the foot of the picture */
+.band--paper .m-prod__img:not([src*="/sample-"]) { background: var(--p-floor) 50% 98.5% / 80% 9% no-repeat; }
+/* the round button: white over the photo, with the edge of something you press */
+.band--paper .m-zoombtn { border-color: var(--ink-5); background-color: var(--ink-0); }
+.band--paper .m-zoombtn:hover { border-color: var(--sun); }
+.band--paper .m-zoombtn:focus-visible { box-shadow: 0 0 0 3px var(--ink-0); }   /* white inside the black ring, also over a dark bud */
+
+/* ======================================================================== 2. facts and links */
+.band--paper .m-prod__facts .m-tag { border-color: var(--ink-4); }
+.band--paper .m-prod__dl a { text-decoration-color: var(--ink-5); }
+.band--paper .m-prod__dl a:hover { text-decoration-color: currentColor; }
+
+/* ======================================================================== 3. price box and stepper */
+.band--paper .m-buy { border-color: var(--ink-4); background-color: var(--ink-0); box-shadow: var(--shadow-2); }
+.band--paper .m-buy__deal .ico { color: var(--rose-hot); }   /* the soft pink is too pale for a thin icon on white */
+.band--paper .m-step--lg { border-color: var(--ink-5); }
+.band--paper .m-step--lg .m-step__b:hover:not(:disabled) { background-color: var(--ink-4); }
+.band--paper .m-step--lg .m-step__b:disabled { color: var(--ink-5); }   /* "one less" at 1: switched off, still there */
+
+/* ======================================================================== 4. phones: the buy row */
+/* it floats over the page until its own place is reached: solid white, so nothing shows through, with a line and a short
+   shadow as its top edge (short, because in its own place the line has to read as a plain divider) */
+@media (max-width: 760px) {
+  .band--paper .m-buy__row { background: var(--ink-0); box-shadow: 0 -1px 0 var(--ink-4), var(--p-lift); }
+}
+
+/* ======================================================================== 5. the line above "More ..." */
+.m-page--prod .m-main--more { border-top-color: var(--ink-4); }

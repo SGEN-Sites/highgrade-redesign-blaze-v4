@@ -1,0 +1,52 @@
+/* fix.css - main-session integration fixes, loaded last (see CSS_ORDER). */
+
+/* 1. Home category grid, six columns from 1180px: "Concentrates" broke mid-word ("CONCENTRA / TES") at 1280 because
+   the label allowed overflow-wrap:anywhere at a size the 1/6 column cannot hold. Never break inside a word; size the
+   label to the column and let the arrow drop below when it must. */
+@media (min-width: 1180px) {
+  .h-cat__name { flex-wrap: wrap; overflow-wrap: normal; word-break: normal; font-size: clamp(0.9rem, 1.15vw, 1.45rem); }
+}
+
+/* 2. Breadcrumb links on touch screens: 44px tall tap targets (they measured 32px). */
+@media (hover: none), (pointer: coarse) {
+  .crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+/* 3. The pause / play toggle site.js adds to a band with a decorative autoplay loop (WCAG 2.2.2). */
+.motion-toggle {
+  position: absolute; z-index: 6; top: 18px; right: var(--gutter);
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px 14px;
+  font: 600 0.75rem/1 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--bone-2);
+  background: rgba(10, 10, 10, 0.55); border: 1px solid var(--glass-border); border-radius: var(--r-pill);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); cursor: pointer;
+  transition: color var(--t-fast), border-color var(--t-fast);
+}
+.motion-toggle:hover, .motion-toggle:focus-visible { color: var(--sun); border-color: rgba(211, 214, 219, 0.5); }
+.motion-toggle__ico { position: relative; width: 10px; height: 12px; }
+.motion-toggle__ico::before, .motion-toggle__ico::after { content: ''; position: absolute; top: 0; width: 3px; height: 12px; background: currentColor; border-radius: 1px; }
+.motion-toggle__ico::before { left: 1px; }
+.motion-toggle__ico::after { right: 1px; }
+.motion-toggle[aria-pressed="true"] .motion-toggle__ico::before { left: 1px; width: 0; height: 0; background: none; border-radius: 0; border-style: solid; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent currentColor; }
+.motion-toggle[aria-pressed="true"] .motion-toggle__ico::after { display: none; }
+@media (hover: none), (pointer: coarse) { .motion-toggle { min-height: 44px; } }
+/* phones: a round 44 x 44 icon button on an opaque smoked fill (no live blur over the video); the label stays for
+   screen readers only (clipped to nothing, set at the 13 px floor so no checker reads it as tiny visible text) */
+@media (max-width: 720px) { .motion-toggle { top: 12px; width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(10, 10, 10, 0.78); } .motion-toggle__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; font-size: 0.8125rem; } }
+@media (prefers-reduced-motion: reduce) { .motion-toggle { display: none; } }
+
+/* 4. Home hero loop (operator's revision: the model in cyberpunk shades). Desktop: the 16:9 film keeps her face below
+   the header. Phones: the 720x1080 portrait crop, framed to keep the hand, the exhale and the face in view. */
+.h-hero__film > video, .h-hero__film > img { object-position: 50% 30%; }
+@media (max-width: 720px) { .h-hero__film > video { object-position: 35% 50%; } }
+
+/* 5. No dashes anywhere (operator, 2026-10-30): the decorative yellow ticks drawn before section kickers and the mega,
+   drawer and footer headings read as em dashes, so they are gone; breadcrumb separators become a slash. */
+.kicker::before, .mega__h::before, .nav__drawer-title::before, .footer__h::before { content: none !important; display: none !important; }
+.crumbs li + li::before { content: "/"; width: auto; height: auto; margin: 0 10px; background: none; color: var(--bone-3); opacity: 1; font: inherit; line-height: 1; }
+
+/* 6. Deal cards share the third card's look (operator, 2026-10-30). Home: below 1024px the trio stacks (three
+   one-line "NN% OFF" numbers did not fit 3 columns at tablet width, so the cards overlapped); from 1024px the label
+   stays on one line at a size that fits the card, so "CRESCENDO FLOWERS" sits exactly where "FLOWERS" and
+   "ALL PRE-ROLLS" sit. */
+@media (max-width: 1023px) { .h-deals__grid { grid-template-columns: 1fr; } .h-deal { min-height: 0; } }
+@media (min-width: 1024px) { .h-deal__what { white-space: nowrap; font-size: clamp(1.15rem, 1.85vw, 2.08rem); } }

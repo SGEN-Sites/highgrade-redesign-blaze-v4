@@ -1,0 +1,26 @@
+/* paper-pages.css - about, blog, careers and events on white (the p- parts of pages.css that sit in a white section).
+   Colour only: no size, space, font or order changes here, so every section keeps the place it has in the dark look.
+   The colours come from the white tokens of paper.css. Not here: the soft shadow of the products that cross from a black
+   hero into the white section, which is set once for every page that has one.
+     1 facts row   2 post cards   3 offer cards   4 cards fading in */
+
+/* ======================================================================== 1. facts row (about)
+   A platinum section in the dark look, plain white here. The rule over each fact keeps the strength it had on
+   platinum (about 2:1): as a platinum line it would be gone on white. */
+.band--paper .p-stat { border-top-color: rgba(10, 10, 10, 0.32); }
+
+/* ======================================================================== 2. post cards (blog)
+   Photo cards, black on white (the islands of paper.css, like about's category cards, which need nothing here). The
+   link in a post card fills it and the card clips the link's focus ring, so nothing would show: the card shows the ring
+   itself, around it on the white, in the black of its tokens. */
+.band--paper .p-post:has(.p-post__link:focus-visible) { outline: 2px solid var(--sun-ink); outline-offset: 3px; }
+
+/* ======================================================================== 3. offer cards (about)
+   The deal cards and the first-customer card turn over through the tokens: big black numbers on a soft grey pane. Only
+   the gift of the rose card needs a colour: its soft pink is for fills, as a line on rose it would fade away. */
+.band--paper .glass--rose .p-offer__ico { color: var(--rose-hot); }
+
+/* ======================================================================== 4. cards fading in
+   motion.css brings a block in at under half its brightness, like a light going on. A white card would blink grey, so
+   it only fades and rises; the black photo cards keep the light. */
+.band--paper :is(.p-deal, .p-offer, .p-empty)[data-reveal] { filter: none; }

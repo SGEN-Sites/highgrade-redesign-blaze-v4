@@ -1,0 +1,149 @@
+/* shop.css - SHOP lane page layout: /rewards/ and the bands under the product list of a category page (guide, medical
+   rules, keep exploring). The menu itself (/shop/ and its pages, the deals page) is menu.css.
+   Components (.band .glass .btn .pcard .chip .kicker .display .cut ...) are FOUNDATION's; only s- layout lives here.
+   Protrusion recipe: the section keeps overflow visible + isolation, backdrops sit in .band__clip, the cut-out sits at
+   a negative bottom, the following band gets extra top padding. Phones: smaller cut-outs, nothing past 390px. */
+
+.s-page [id] { scroll-margin-top: calc(var(--header-h) + 16px); }
+.s-ico { width: 1.05em; height: 1.05em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.15em; }
+.s-note { margin: 14px 0 0; font: 500 var(--fs-small)/1.45 var(--font-ui); color: var(--bone-3); }
+.s-note::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 2px 0; border-radius: 50%; background: var(--sun); vertical-align: middle; }
+.s-band-head { margin-bottom: clamp(22px, 3vw, 40px); }
+.s-band-head h2 { margin: 8px 0 0; font-size: var(--fs-2); line-height: var(--lh-display); }
+.s-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.s-chips .chip { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* shared backdrop layers (inside .band__clip) */
+.s-guide__pool, .s-law__pool, .s-rhero__pool, .s-rhero__rose { position: absolute; inset: 0; }
+
+/* the pill heading (the Figma's MENU idiom): the H1 on /rewards/ */
+.s-pill { display: flex; width: fit-content; max-width: 100%; align-items: center; margin: 6px 0 10px; padding: 0.16em 0.6em 0.04em; border-radius: var(--r-pill); background: var(--sun); color: var(--sun-ink); font-family: var(--font-display); font-weight: 400; font-size: clamp(3.2rem, 6.6vw, 5.8rem); line-height: 0.9; letter-spacing: 0.02em; text-transform: uppercase; box-shadow: var(--glow-sun); }
+
+.s-after-cut { padding-top: calc(var(--section-y) + clamp(40px, 6vw, 90px)); }
+
+/* guide */
+.s-guide { position: relative; isolation: isolate; }
+.s-guide__pool { background: radial-gradient(36% 50% at 82% 36%, rgba(211, 214, 219, 0.1), rgba(0, 0, 0, 0) 70%); }
+.s-guide__in { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 80px); align-items: start; }
+.s-guide__h { margin: 8px 0 18px; font-size: var(--fs-2); line-height: var(--lh-display); }
+.s-guide__text .prose { max-width: 62ch; }
+.s-guide__aside { position: relative; padding: clamp(22px, 3vw, 36px); }
+.s-guide__aside-h { margin: 6px 0 14px; font-family: var(--font-display); font-weight: 400; font-size: var(--fs-3); line-height: 1; text-transform: uppercase; color: var(--sun); }
+.s-guide__aside-line { margin: 0 0 12px; color: var(--bone-2); }
+.s-facts { display: grid; gap: 10px; margin: 0 0 16px; }
+.s-facts div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.s-facts dt { font: 600 var(--fs-kicker)/1.4 var(--font-ui); letter-spacing: var(--track-kicker); text-transform: uppercase; color: var(--bone-2); }
+.s-facts dd { margin: 0; font-family: var(--font-display); font-size: 1.6rem; line-height: 1; color: var(--bone); }
+
+/* medical law facts */
+.s-law { position: relative; isolation: isolate; }
+.s-law__pool { background: radial-gradient(40% 40% at 14% 10%, rgba(211, 214, 219, 0.08), rgba(0, 0, 0, 0) 70%); }
+.s-law__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.s-law__item { padding: 22px 24px; }
+.s-law__text { margin: 0 0 10px; line-height: 1.55; }
+.s-law__src { margin: 0; font: 500 var(--fs-small)/1.45 var(--font-ui); color: var(--bone-3); overflow-wrap: anywhere; }
+.s-law__src a { color: var(--sun); }
+.s-law__src cite { font-style: normal; color: var(--bone-2); }
+.s-law__meta { margin: 18px 0 0; font-size: var(--fs-small); color: var(--bone-2); }
+.s-law .btn-row { margin-top: 18px; }
+
+/* keep exploring */
+.s-more__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.s-more__card { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: 180px; padding: clamp(22px, 3vw, 36px); color: var(--bone); text-decoration: none; }
+.s-more__t { font-family: var(--font-display); font-size: var(--fs-3); line-height: 1; text-transform: uppercase; }
+.s-more__line { color: var(--bone-2); }
+.s-more__card > .s-ico { position: absolute; top: 22px; right: 22px; width: 28px; height: 28px; color: var(--sun); }
+.s-more__cats { margin-top: 28px; }
+.s-more__cats .kicker { margin-bottom: 12px; }
+
+/* ---------------- rewards ---------------- */
+.s-rhero { position: relative; overflow: visible; isolation: isolate; z-index: 3; padding-block: clamp(24px, 3.4vw, 48px) clamp(64px, 7vw, 104px); }
+.s-rhero__pool { background: var(--light-pool); --lx: 18%; --ly: 22%; }
+.s-rhero__rose { background: var(--light-rose); --lx: 78%; --ly: 52%; }
+.s-rhero__in { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
+.s-rhero .s-pill { font-size: clamp(2rem, 3.2vw, 2.9rem); }
+.display.s-rhero__h { margin: 8px 0 0; font-size: clamp(2.6rem, 4.6vw, 4.8rem); line-height: var(--lh-display); }
+.s-rhero__line { display: block; }
+.s-rhero__form { position: relative; padding: clamp(20px, 2.6vw, 32px); }
+.s-rhero__cut { position: absolute; left: 44%; bottom: clamp(-90px, -6vw, -36px); width: clamp(110px, 14vw, 210px); z-index: 2; pointer-events: none; }
+.s-rhero__leaf { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: contain; }
+.s-rhero__lede { margin: 16px 0 0; }
+/* desktop: the leaf cut sits at 44% of the hero, over the foot of the text column, so the lede (new 2026-12-09)
+   ends 24px short of it: 44vw less the text column's left edge (the 40px gutter; past 1520px, the margin of the
+   1440px wrap: 50vw - 720px) less 24px */
+@media (min-width: 1024px) {
+  .s-rhero__lede { max-width: min(60ch, 44vw - 64px, 696px - 6vw); }
+}
+.s-form { display: grid; gap: 12px; }
+.s-form .demo-form__field { display: grid; gap: 6px; }
+.s-form .demo-form__input { width: 100%; min-height: 48px; }
+.s-form .demo-form__btn { justify-self: start; min-height: 48px; }
+
+/* ---------------- deals: the first-customer and refer-a-friend offers over the night plants, in the look the home
+   page's Rewards pair had (moved here 2026-12-09: CLIENT, both are deals, not rewards) ---------------- */
+.s-offers__ground { filter: saturate(0.9) brightness(0.5) blur(1px); object-position: 50% 60%; }
+.s-offers__veil { background-image: var(--vignette), linear-gradient(180deg, rgba(5, 5, 5, 0.78) 0%, rgba(5, 5, 5, 0.3) 45%, rgba(5, 5, 5, 0.85) 100%); }
+.s-offers__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2.6vw, 36px); align-items: stretch; }
+.s-offer { position: relative; display: flex; flex-direction: column; gap: 14px; padding: clamp(24px, 3vw, 44px); }
+.s-offer .kicker { margin-bottom: 0; }
+.s-offer__ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background-color: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); }
+.s-offer__ico .ico { width: 24px; height: 24px; }
+.s-offer--first .s-offer__ico { color: var(--sun); }
+.s-offer--ref .s-offer__ico { color: var(--rose); }
+.s-offer .s-offer__h { margin: 0; font-size: clamp(2.2rem, 1.2rem + 2.6vw, 3.6rem); line-height: var(--lh-display); }
+.s-offer__form { margin-top: auto; }
+
+/* ---------------- tablet ---------------- */
+@media (max-width: 1023px) {
+  .s-rhero__in, .s-guide__in { grid-template-columns: minmax(0, 1fr); }
+  .s-rhero__cut { left: auto; right: var(--gutter); }
+}
+
+/* ---------------- phones ---------------- */
+@media (max-width: 760px) {
+  .s-pill { font-size: clamp(2.8rem, 15vw, 3.6rem); }
+  .s-rhero .s-pill { font-size: 1.7rem; }
+  .s-after-cut { padding-top: calc(var(--section-y) + 24px); }
+  .s-law__list, .s-more__grid, .s-offers__grid { grid-template-columns: minmax(0, 1fr); }
+  .s-rhero { padding-bottom: 96px; }
+  .s-rhero__cut { right: 12px; bottom: -34px; width: 96px; }
+}
+
+/* phones, compact pass: shorter pages, no blur on SHOP cards, 44px taps */
+@media (max-width: 760px) {
+  .s-page main { --section-y: 44px; }
+  /* cards and panels: an opaque smoked fill instead of backdrop-filter (tints from .glass--sun / --rose stay on top) */
+  .s-page main .glass, .s-page main .btn--glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .s-page main .glass { background-color: rgba(16, 16, 16, 0.92); }
+  .s-band-head { margin-bottom: 18px; }
+  .s-note { margin-top: 10px; }
+
+  .s-after-cut { padding-top: calc(var(--section-y) + 16px); }
+
+  /* guide, law, keep exploring */
+  .s-guide__in { gap: 20px; }
+  .s-guide__h { margin: 6px 0 12px; }
+  .s-guide__aside { padding: 18px; }
+  .s-law__list { gap: 10px; }
+  .s-law__item { padding: 16px 18px; }
+  .s-law__src a { display: inline-flex; align-items: center; min-height: 44px; }
+  .s-law__meta { margin-top: 14px; }
+  .s-more__grid { gap: 10px; }
+  .s-more__card { min-height: 0; padding: 18px 56px 18px 18px; }
+  .s-more__card > .s-ico { top: 18px; right: 18px; }
+  .s-more__cats { margin-top: 20px; }
+
+  /* rewards */
+  .s-rhero { padding-bottom: 80px; }
+  .s-rhero__in { gap: 20px; }
+  .s-rhero__cut { bottom: -28px; width: 84px; }
+  .s-rhero__form { padding: 18px; }
+  .s-rhero__lede { margin-top: 12px; }
+
+  /* deals offers: the icon moves into the pane's corner */
+  .s-offers__grid { gap: 12px; }
+  .s-offer { gap: 10px; padding: 20px 18px; }
+  .s-offer__ico { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; }
+  .s-offer .s-offer__h, .s-offer .kicker { padding-right: 52px; }
+  .s-offer .s-offer__h { font-size: 1.9rem; }
+}

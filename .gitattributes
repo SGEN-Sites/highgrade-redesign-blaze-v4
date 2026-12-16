@@ -1,0 +1,10 @@
+docs/BUILD-CONTRACT.md export-ignore
+docs/RESUME.md export-ignore
+docs/QA.md export-ignore
+docs/OPEN-DECISIONS.md export-ignore
+audit export-ignore
+tmp export-ignore
+facts export-ignore
+project.json export-ignore
+assets/figma export-ignore
+docs/superpowers export-ignore

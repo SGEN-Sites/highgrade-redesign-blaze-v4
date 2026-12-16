@@ -1,0 +1,104 @@
+/* base.css - "NOIR PLATINUM" document defaults (FOUNDATION). Reset, the dark ground, type defaults, focus, skip link,
+   layering scale. Colours, type sizes and motion timings all come from tokens.css; the few values added here are the
+   layering scale and the chrome heights, which only the chrome and the motion hooks read. */
+:root {
+  --z-header: 50;
+  --z-mega: 60;
+  --z-cookie: 65;
+  --z-scrim: 70;
+  --z-drawer: 80;
+  --z-toast: 90;
+  --z-gate: 100;
+  --utility-h: 36px;        /* the slim utility bar (scrolls away) */
+  --header-main-h: 76px;    /* the sticky main bar */
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -0.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background-color: var(--ink-0);
+  scroll-padding-top: calc(var(--header-main-h) + 16px);
+}
+@media (prefers-reduced-motion: no-preference) { html:focus-within { scroll-behavior: smooth; } }
+
+body {
+  min-height: 100vh;
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  font-weight: 400;
+  line-height: var(--lh-body);
+  color: var(--bone);
+  background-color: var(--ink-1);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* the page frame clips sideways overflow (protruding art) without becoming a scroll container, so the sticky header
+   keeps working and a 390 px phone stays 390 px wide */
+.site { position: relative; overflow-x: clip; }
+
+img, picture, video, canvas, svg { display: block; max-width: 100%; }
+img, video { height: auto; }
+input, button, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+:where(ul, ol)[class] { list-style: none; padding: 0; }
+p, li, h1, h2, h3, h4, h5, h6, dd, dt, figcaption, blockquote { overflow-wrap: break-word; }
+[hidden] { display: none !important; }
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: var(--track-display);
+  line-height: var(--lh-display);
+  color: var(--bone);
+  text-wrap: balance;
+}
+h1 { font-size: var(--fs-1); }
+h2 { font-size: var(--fs-2); }
+h3 { font-size: var(--fs-3); line-height: 0.95; }
+h4 { font-size: 1.35rem; line-height: 1; }
+h5, h6 { font-family: var(--font-ui); font-size: var(--fs-kicker); font-weight: 600; letter-spacing: var(--track-kicker); text-transform: uppercase; }
+p { text-wrap: pretty; }
+strong, b { font-weight: 700; }
+small { font-size: var(--fs-small); }
+
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--sun-hot); }
+
+hr { border: 0; height: 1px; background: linear-gradient(90deg, rgba(211, 214, 219, 0.5), rgba(255, 255, 255, 0.08) 40%, rgba(255, 255, 255, 0)); }
+
+::selection { background: var(--sun); color: var(--sun-ink); }
+
+/* focus: a platinum ring everywhere (D8); mouse clicks keep the calm state */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--sun); outline-offset: 3px; border-radius: 4px; }
+.band--sun :focus-visible, .on-sun :focus-visible { outline-color: var(--sun-ink); }
+
+/* skip link + screen-reader text */
+.skip {
+  position: fixed; left: 12px; top: 12px; z-index: calc(var(--z-gate) + 1);
+  padding: 12px 18px; border-radius: var(--r-pill);
+  font-family: var(--font-ui); font-weight: 600; font-size: 0.875rem; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--sun-ink); background: var(--sun); text-decoration: none;
+  transform: translateY(-160%); transition: transform var(--t-fast) var(--ease-out);
+}
+.skip:focus, .skip:focus-visible { transform: none; color: var(--sun-ink); }
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* icons from shell.mjs icon(): 24x24 line art in currentColor */
+.ico { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the page never scrolls behind an open drawer or the 21+ gate */
+html.gate-open, html.nav-open { overflow: hidden; }
+
+main { display: block; position: relative; }
+:target { scroll-margin-top: calc(var(--header-main-h) + 24px); }

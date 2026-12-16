@@ -1,0 +1,101 @@
+/* paper-menu.css - the demo menu on white: what menu.css and shop.css draw on the white sections of /shop/, the
+   category pages, /deals/ and /rewards/, the "More ..." row under a product, and everything inside the side panels,
+   which open white on every page. The head of those pages (pick-up bar, deals notice, banner, categories) stays black.
+   Colour only: sizes, spaces, fonts and words are menu.css's, so every page is exactly as long as the dark one. The
+   one thing that moves is the leaf on /rewards/ (7); a few links lie in front of their heading, in the same place (10).
+   Edges come in three strengths: a card or a divider gets the hairline (--ink-4), anything you press or type in gets
+   --ink-5 (3.5:1), and what you point at or have chosen turns black (--sun).
+     1 counts   2 Sort and Filter   3 refer a friend   4 cards, rows and brands   5 empty list   6 category extras
+     7 rewards   8 panels: frame, filter, cart, search, enlarged picture   9 phones   10 links above a heading */
+
+/* ======================================================================== 1. counts on buttons (cart, filters) */
+/* still rose with dark digits; --sun-ink, their colour on black, is white here */
+:is(.band--paper, .m-panel) .m-badge { color: var(--bone); }
+.band--paper .m-card__add .m-badge { box-shadow: 0 0 0 2px var(--ink-0); }
+
+/* ======================================================================== 2. Sort and Filter */
+.band--paper :is(.m-sort__s, .m-filterbtn) { border-color: var(--ink-5); }
+.band--paper :is(.m-sort__s, .m-filterbtn):hover { border-color: var(--sun); }
+
+/* ======================================================================== 3. refer a friend: the one rose strip */
+.band--paper .m-perks { color: var(--rose-hot); border-color: rgba(168, 55, 90, 0.3); background: var(--glass-rose); }
+.band--paper .m-perks :is(.ico, .m-perks__go) { color: var(--rose-hot); }
+.band--paper .m-perks:hover { border-color: var(--rose-hot); }
+
+/* ======================================================================== 4. cards, rows and brands */
+.band--paper :is(.m-card, .m-brand) { border-color: var(--ink-4); background: var(--glass-bg); box-shadow: var(--shadow-1); }
+/* the packs are cut-outs: a soft shadow sets them down on the card and gives a white cap or cone its edge */
+.band--paper .m-card__media img { filter: drop-shadow(0 6px 7px rgba(0, 0, 0, 0.2)); }
+.band--paper .m-all { border-color: var(--ink-5); }
+/* the round arrows half over the last card. Their black is set here as well: on a touch screen menu.css's :hover stays
+   on after a tap and would leave a white arrow on the white circle */
+.band--paper .m-row__nav { color: var(--bone); border-color: var(--ink-5); background-color: var(--ink-0); }
+/* under the pointer. Not on touch screens, where all this would stay behind after a tap */
+@media (hover: hover) {
+  .band--paper :is(.m-card, .m-brand):hover { border-color: var(--sun); }
+  .band--paper .m-card__add:hover { background-color: #2b2b2b; } /* lighter, like every black button (paper.css) */
+  .band--paper .m-all:hover { border-color: var(--sun); }
+  .band--paper .m-row__nav:hover { color: var(--sun-ink); border-color: var(--sun); background-color: var(--sun); }
+}
+
+/* ======================================================================== 5. empty list */
+.band--paper .m-none { border-color: var(--ink-4); }
+
+/* ======================================================================== 6. category extras: rules, keep exploring */
+.band--paper .s-law__pool { display: none; } /* a light pool drawn as an element */
+/* a pane that scrolls into view starts dark and lights up (motion.css), a grey flash on white: here it only fades in */
+.band--paper :is(.s-law__item, .s-more__card)[data-reveal] { filter: none; }
+
+/* ======================================================================== 7. rewards: the leaf stays in its hero */
+/* it hung over the edge into the next section, which is white now. The picture has a black ground, and the blend that
+   hides it has to sit on this outer box: the box is a layer of its own, so inside it the picture finds nothing to
+   blend with. The scroll drift may lift the leaf, never push it over the edge. */
+.s-rhero__cut { bottom: 0; mix-blend-mode: screen; }
+.s-rhero__cut [data-depth] { transform: translate3d(0, min(0px, var(--py, 0px)), 0); }
+/* tablets: it stands beside the Sign-up button, under the form's last field, so it keeps its smallest size there */
+@media (min-width: 761px) and (max-width: 1023px) { .s-rhero__cut { width: 110px; } }
+
+/* ======================================================================== 8. panels */
+.m-panel { border-color: var(--ink-4); box-shadow: 0 0 60px rgba(0, 0, 0, 0.34); }
+.m-panel :is(.m-panel__head, .m-panel__foot, .m-f, .m-line) { border-color: var(--ink-4); }
+.m-panel :is(.m-x, .m-line__rm, .m-step__b):where(:not(:disabled)):hover { background-color: rgba(10, 10, 10, 0.08); }
+
+/* filter */
+.m-panel .m-check__box { border-color: var(--ink-5); }
+.m-panel .m-num__in { border-color: var(--ink-5); }
+/* in use: the ring of a form field (paper.css) */
+.m-panel .m-num__in:focus-within { border-color: var(--sun); outline: 2px solid var(--sun); outline-offset: -1px; box-shadow: 0 0 0 4px var(--ink-4); }
+.m-panel .m-range__track::before { background-color: var(--ink-5); }
+/* the handle in use: a black ring with a gap, as on every other control (a pale halo is lost on white) */
+.m-panel .m-range__track input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--sun); outline-offset: 4px; box-shadow: 0 0 0 1px var(--sun), 0 0 0 4px var(--ink-0); }
+.m-panel .m-range__track input:focus-visible::-moz-range-thumb { outline: 2px solid var(--sun); outline-offset: 4px; box-shadow: 0 0 0 1px var(--sun), 0 0 0 4px var(--ink-0); }
+
+/* cart */
+.m-panel .m-cart__order { background-color: var(--glass-sun); box-shadow: inset 0 0 0 1px var(--ink-4); }
+.m-panel .m-line__img { background: var(--ink-0); box-shadow: inset 0 0 0 1px var(--ink-4); }
+.m-panel .m-step { border-color: var(--ink-5); }
+.m-panel .m-step__b:disabled { color: var(--ink-5); }
+.m-panel .m-cart__save strong { color: var(--rose-hot); }
+.m-panel .m-cart__go:disabled { color: var(--bone-3); background-color: #f0f0f0; border-color: var(--ink-5); }
+
+/* search: on black a line under the whole bar shows where you type; on white the bar gets the edge of a field, drawn
+   just inside the panel's own, and it turns black while you type */
+.m-panel .m-search { border-radius: var(--r-lg); outline: 1px solid var(--ink-5); outline-offset: -5px; box-shadow: none; }
+.m-panel .m-search:has(.m-search__q:focus) { outline: 2px solid var(--sun); }
+.m-panel .m-hit:hover { background-color: rgba(10, 10, 10, 0.05); }
+
+/* the enlarged picture */
+.m-panel--zoom img { filter: var(--shadow-cut); }
+.m-panel--zoom .m-x { background-color: rgba(255, 255, 255, 0.86); box-shadow: 0 0 0 1px var(--ink-5); }
+.m-panel--zoom .m-x:hover { background-color: var(--ink-4); } /* solid: it lies over the picture */
+
+/* ======================================================================== 9. phones */
+@media (max-width: 760px) {
+  /* Sort and Filter float over the cards: white like them, so a shadow of their own lifts them off */
+  .band--paper :is(.m-sort__s, .m-filterbtn) { box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.34); }
+}
+
+/* ======================================================================== 10. links above a heading */
+/* the breadcrumbs, "Back to the menu" and a product's brand link lay under the text box of the heading that follows,
+   which took the mouse: in the same place, they lie in front of it */
+.m-top :is(.crumbs, .m-back), .m-prod__brand { position: relative; z-index: 1; }

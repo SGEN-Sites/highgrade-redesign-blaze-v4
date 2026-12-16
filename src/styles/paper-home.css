@@ -1,0 +1,75 @@
+/* paper-home.css - the home page "/" in black and white: its three white sections, "Shop by category", "Flowers" and
+   "Guides". Linked after paper.css and built on its white tokens. Colour only, with one exception on tablets (8): sizes,
+   gaps and positions stay those of home.css and components.css. The hero, hours, brands, deals and sign-up stay black
+   and have no rule here.
+   Edges follow the rest of the white look: a card gets the hairline (--ink-4), something you press --ink-5, and what
+   you point at turns black (--sun).
+     1 photo tiles and cards   2 the Flowers banner   3 product cards (.pcard)   4 "View all flowers"
+     5 lifted cards   6 scrolling in   7 smaller shadows where cards sit close together
+     8 the Flowers row on tablets */
+
+/* ======================================================================== 1. photo tiles and cards (.h-cat, .h-guide)
+   Black on white with one clean edge. On a black page the key light draws a platinum line along the top-left edge of a
+   pane; on white that line reads as a grey fringe, so it goes, and so does the light line inside the top edge. */
+.band--paper :is(.h-cat, .h-guide) { border-color: transparent; box-shadow: var(--shadow-2); }
+.band--paper :is(.h-cat, .h-guide)::before { content: none; }
+/* the hero is stacked above the sections below it, so its products can cross into the hours band; their light and shadow
+   would also tint the top of this white section, so it is stacked higher still */
+.h-cats.band--paper { z-index: 3; }
+
+/* ======================================================================== 2. the Flowers banner
+   A dark photo is crisp on white by itself: the tiles' soft shadow, not the deep one, which greyed the gap below it. */
+.band--paper .h-flowers__banner { box-shadow: var(--shadow-2); }
+
+/* ======================================================================== 3. product cards (.pcard)
+   White with a hairline and the soft shadow. The product stands on a shadow of its own (--product-shadow), like a
+   studio photo, at rest and under the pointer: no platinum glow around it, and no pool of light behind it. */
+.band--paper .pcard { --product-shadow: var(--shadow-cut); border-color: var(--ink-4); background-image: none; box-shadow: var(--shadow-2); }
+.band--paper .pcard::before { content: none; }
+.band--paper .pcard .pcard__media .cut { filter: var(--rim-sun) var(--product-shadow); }
+.band--paper .pcard:focus-within { border-color: var(--ink-5); }
+/* the "+": black with a white plus, like the one on the menu's cards */
+.band--paper .pcard__add { color: var(--sun-ink); background-color: var(--sun); border-color: var(--sun); box-shadow: none; }
+
+/* ======================================================================== 4. "View all flowers"
+   A white card with the edge of something you press: darker than a product card's hairline, as it is brighter than
+   theirs on the dark page. Filled, so no shadow shows through it. */
+.band--paper .h-flowers__all { border-color: var(--ink-5); background-color: var(--ink-0); background-image: none; }
+.band--paper .h-flowers__all:is(:hover, :focus-visible) { border-color: var(--sun); background-color: var(--ink-0); }
+
+/* ======================================================================== 5. lifted cards
+   components.css lifts a card under the pointer and while the keyboard focus is in it: its shadow deepens both times.
+   The product rises too, so its shadow falls further; the dark page brightens its rim instead. The pointer also turns a
+   white card's edge black. Not on touch screens, where all this would stay behind after a tap. */
+@media (hover: hover) {
+  .band--paper :is(.h-cat, .h-guide, .pcard):is(:hover, :focus-within) { box-shadow: var(--shadow-3); }
+  .band--paper .pcard:is(:hover, :focus-within) { --product-shadow: drop-shadow(0 24px 22px rgba(0, 0, 0, 0.24)); }
+  .band--paper .pcard:hover { border-color: var(--sun); }
+  .band--paper .pcard__add:hover { background-color: #2b2b2b; border-color: #2b2b2b; box-shadow: var(--glow-sun); } /* lighter, like every black button (paper.css) */
+  .band--paper .h-flowers__all:hover { box-shadow: var(--shadow-2); }
+}
+
+/* ======================================================================== 6. scrolling in
+   motion.css brings a block in from 45% brightness: "light on", over black. A white card would arrive as a grey panel
+   and take half a second to clear, so the white cards only fade and rise. Photos and photo tiles keep the light. */
+.band--paper :is(.h-tilt, .h-flowers__all)[data-reveal] { filter: none; }
+
+/* ======================================================================== 7. smaller shadows where cards sit close
+   Category tiles in rows (below 1180px) and everything on a phone stand 8 to 16px apart: a wide shadow would turn the
+   whole gap grey. */
+@media (max-width: 1179.98px) {
+  .band--paper .h-cat { box-shadow: var(--shadow-1); }
+}
+@media (max-width: 767.98px) {
+  .band--paper :is(.h-guide, .h-flowers__banner, .pcard) { box-shadow: var(--shadow-1); }
+  .band--paper .pcard { --product-shadow: drop-shadow(0 8px 9px rgba(0, 0, 0, 0.2)); }
+}
+
+/* ======================================================================== 8. the Flowers row on tablets
+   The one change of layout. Up to about 880px wide a product card needs more than a third of the row: "Watermelon" and
+   the space for the "+" do not fit. On the dark page the first card slides under the second and hardly shows it; with
+   outlines on white it does. So the two product cards keep the width their words need and "View all flowers" gives up
+   the difference. Where a third is enough, this comes to the same three equal columns as in home.css. */
+@media (min-width: 768px) {
+  .band--paper .h-flowers__row { grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 1fr) minmax(0, 1fr); }
+}
