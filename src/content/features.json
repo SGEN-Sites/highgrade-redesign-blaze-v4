@@ -1,6 +1,6 @@
 {
   "_note": "V4's additions of December 2026. Each one has its own switch: \"on\": false takes it out of every page at the next build. With all of them off the pages are V2's again (node tools/dark-parity.mjs proves it). The texts and times a feature needs sit beside its switch.",
-  "deals": { "on": true, "view": "days", "switcher": true, "_": "the week's deals above the home hero, on /deals/ and in the menu's banner. view: days (a carousel, one day at a time) or week (seven days side by side). switcher: the preview-only control that shows both; take it out once one is picked" },
+  "deals": { "on": true, "view": "week", "switcher": false, "_": "the week's deals above the home hero, on /deals/ and in the menu's banner. view: week (today large, the next six days beside it) or days (a carousel, one day at a time). switcher: true shows both on the home page with a control to pick one, for a preview" },
   "dealStrip": { "on": true, "_": "today's deal in one slim line under the menu bar, on every page but the home page" },
   "announcement": { "on": true, "id": "hiring", "text": "High Grade is now hiring.", "cta": "Apply here", "href": "/careers/#application", "_": "the bar above the top bar. Give a new message a new id, so visitors who closed the last one see it" },
   "careers": { "on": true, "tag": "Now hiring", "_": "the Careers link in the footer stands out" },

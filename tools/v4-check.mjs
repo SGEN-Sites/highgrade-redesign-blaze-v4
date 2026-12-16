@@ -246,8 +246,8 @@ function keys() {
 
 // ---------- the browser groups: pages, widths and visits ----------
 // while the week's deals are on, the home page stands here three times: as a visitor meets it today, on a Wednesday before a
-// store-wide sale, and on the sale day. The first of the two dates shows the whole week (today's column and the sale's side
-// by side), the second one day at a time (the sale's slide), while the page can show both
+// store-wide sale, and on the sale day. The first of the two dates shows the whole week with today's black card and the
+// sale's red one in the row, the second the sale as today's card, or one day at a time while the page can show both views
 const DEAL_DATES = !on('deals') ? [] : FEATURES.deals.switcher ? ['/?deals=week&today=2026-12-16', '/?deals=days&today=2026-12-19'] : ['/?today=2026-12-16', '/?today=2026-12-19'];
 const ONE_OF_EACH = ['/', ...DEAL_DATES, '/shop/', '/shop/flower/', '/shop/medical/', PRODUCT_PAGE, '/deals/', '/rewards/', ...(on('account') ? ['/my-account/'] : []), '/about-us/', '/blog/', '/blog/product-guides/',
   '/cannabis-laws-by-state/', '/cannabis-laws-by-state/california/', '/careers/', '/events/', '/faq/', '/getting-a-medical-card/', '/contact/', '/privacy-policy/', '/site-map/', '/404.html'];

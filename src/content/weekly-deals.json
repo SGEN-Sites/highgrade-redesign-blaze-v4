@@ -1,16 +1,23 @@
 {
-  "_note": "SAMPLE DATA. High Grade runs one deal a day, the same every week: 40 to 50% off five to seven brands, plus store-wide sale days at least twice a month. The real brands, percentages and dates are not known yet, so every brand here is called Sample and `note` is shown wherever these are. Replace the values, set sample to false and empty the note when the real calendar arrives. weekday: 0 Sunday ... 6 Saturday. storewide.rule: the nth weekday of every month.",
+  "_note": "SAMPLE DATA. High Grade runs one deal a day, the same every week: 40 to 50% off five to seven brands, plus store-wide sale days at least twice a month. The real brands, percentages and dates are not known yet, so every brand here is called Sample and `note` is shown wherever these are. Replace the values, set sample to false and empty the note when the real calendar arrives. weekday: 0 Sunday ... 6 Saturday. storewide.rule: the nth weekday of every month. products: two products of the menu (menu.json) from that day's brands, shown beside the deal; the first one is the day's picture.",
   "sample": true,
   "note": "Sample week: the brands, percentages and sale dates are placeholders until High Grade confirms them.",
   "range": "40-50% off",
   "days": [
-    { "weekday": 1, "day": "Monday", "short": "Mon", "percent": 40, "brands": ["Sample Farms", "Sample Rolls", "Sample Extracts", "Sample Gardens", "Sample Edibles"] },
-    { "weekday": 2, "day": "Tuesday", "short": "Tue", "percent": 45, "brands": ["Sample Vapes", "Sample Labs", "Sample Harvest", "Sample Apothecary", "Sample Reserve", "Sample Farms"] },
-    { "weekday": 3, "day": "Wednesday", "short": "Wed", "percent": 50, "brands": ["Sample Extracts", "Sample Genetics", "Sample Rolls", "Sample Gardens", "Sample Vapes"] },
-    { "weekday": 4, "day": "Thursday", "short": "Thu", "percent": 40, "brands": ["Sample Edibles", "Sample Farms", "Sample Labs", "Sample Reserve", "Sample Harvest", "Sample Rolls", "Sample Apothecary"] },
-    { "weekday": 5, "day": "Friday", "short": "Fri", "percent": 45, "brands": ["Sample Gardens", "Sample Genetics", "Sample Extracts", "Sample Vapes", "Sample Farms", "Sample Labs"] },
-    { "weekday": 6, "day": "Saturday", "short": "Sat", "percent": 40, "brands": ["Sample Harvest", "Sample Rolls", "Sample Reserve", "Sample Edibles", "Sample Apothecary"] },
-    { "weekday": 0, "day": "Sunday", "short": "Sun", "percent": 50, "brands": ["Sample Labs", "Sample Farms", "Sample Vapes", "Sample Genetics", "Sample Gardens", "Sample Extracts"] }
+    { "weekday": 1, "day": "Monday", "short": "Mon", "percent": 40, "brands": ["Sample Farms", "Sample Rolls", "Sample Extracts", "Sample Gardens", "Sample Edibles", "Sample Labs"],
+      "products": ["sample-farms-blue-dream-eighth", "sample-extracts-wedding-cake-badder"] },
+    { "weekday": 2, "day": "Tuesday", "short": "Tue", "percent": 45, "brands": ["Sample Vapes", "Sample Labs", "Sample Harvest", "Sample Apothecary", "Sample Reserve", "Sample Farms"],
+      "products": ["sample-apothecary-thc-tincture", "sample-farms-granddaddy-purple-eighth"] },
+    { "weekday": 3, "day": "Wednesday", "short": "Wed", "percent": 50, "brands": ["Sample Extracts", "Sample Genetics", "Sample Rolls", "Sample Gardens", "Sample Vapes", "Sample Reserve"],
+      "products": ["sample-extracts-gelato-live-resin-cartridge", "sample-extracts-northern-lights-live-resin-sauce"] },
+    { "weekday": 4, "day": "Thursday", "short": "Thu", "percent": 40, "brands": ["Sample Farms", "Sample Edibles", "Sample Labs", "Sample Harvest", "Sample Rolls", "Sample Apothecary"],
+      "products": ["sample-farms-og-kush-10-pack", "sample-apothecary-one-to-one-softgels"] },
+    { "weekday": 5, "day": "Friday", "short": "Fri", "percent": 45, "brands": ["Sample Gardens", "Sample Genetics", "Sample Extracts", "Sample Vapes", "Sample Farms", "Sample Labs"],
+      "products": ["sample-extracts-jack-herer-disposable", "sample-farms-blue-dream-eighth"] },
+    { "weekday": 6, "day": "Saturday", "short": "Sat", "percent": 40, "brands": ["Sample Harvest", "Sample Rolls", "Sample Reserve", "Sample Edibles", "Sample Apothecary", "Sample Genetics"],
+      "products": ["sample-apothecary-cbd-tincture", "sample-apothecary-cbd-balm"] },
+    { "weekday": 0, "day": "Sunday", "short": "Sun", "percent": 50, "brands": ["Sample Labs", "Sample Farms", "Sample Vapes", "Sample Genetics", "Sample Gardens", "Sample Extracts"],
+      "products": ["sample-farms-sour-diesel-eighth", "sample-extracts-wedding-cake-badder"] }
   ],
   "storewide": {
     "percent": 50,
@@ -18,6 +25,7 @@
     "line": "50% off the entire store",
     "when": "First and third Saturday of the month",
     "time": "All day",
+    "products": ["watermelon-sherbert", "high-fives-strawberry"],
     "rule": [{ "nth": 1, "weekday": 6 }, { "nth": 3, "weekday": 6 }]
   }
 }

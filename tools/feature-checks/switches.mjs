@@ -1,15 +1,16 @@
 // switches.mjs - the switches of src/content/features.json. The site is built once as it is set, once without each feature
-// that is on, once without each group that shares a stylesheet or a script, once without all of them, and twice as it will be
-// when the client has picked one view of the deals (the preview control out, the one or the other view in). Every such build
-// has to work, lose what belongs to the features it is without (their parts, their lines in the privacy policy, and the
-// files nothing else needs), keep what belongs to the others, have no dead link and no button or panel without its other
-// half, and pass the publish gate's checks of the built files.
+// that is on, once without each group that shares a stylesheet or a script, once without all of them, and once in each way the
+// week's deals can be set that it is not set to now: the whole week, one day at a time, or both with the preview control.
+// Every such build has to work, lose what belongs to the features it is without (their parts, their lines in the privacy
+// policy, and the files nothing else needs), keep what belongs to the others, have no dead link and no button or panel
+// without its other half, and pass the publish gate's checks of the built files.
 // It needs no server. It works on a copy of src/ and tools/ in a folder of its own under tmp/, so an edit in between cannot
 // mix two states, and takes the folder away again. What belongs to a feature is written here, never read from
 // src/theme/features.mjs. A new feature fails until it has its place here and its own checks.
+// scratch() and another(), at the end, are for the other check files: the site in one more state, built and served.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { NAMES } from '../features-on.mjs';
 import { checkDist } from '../link-check.mjs';
@@ -24,9 +25,12 @@ const POLICY = only('/privacy-policy/'), DEALS = only('/', '/deals/'), ACCOUNT =
 const NO_POPUP = ['/rewards/', ACCOUNT, '/events/', '/careers/', '/privacy-policy/', '/terms-and-conditions/', '/disclaimer/'];
 // what else has to be so: another feature it stands on or leads to, or a setting beside the switch
 const beside = (name) => (site) => site.has.includes(name), switcher = (site) => !!site.set.deals.switcher;
+// the week's deals one day at a time: on the page when that view is picked, or while a preview shows both
+const carousel = (site) => switcher(site) || site.set.deals.view !== 'week';
 // [the feature it belongs to, the pages it is on, what stands in their HTML, what else has to be so]
 const MARKS = [
-  ['deals', only('/'), 'class="h-week band'], ['deals', only('/deals/'), 'id="this-week"'],
+  ['deals', only('/'), 'class="h-week band'], ['deals', only('/deals/'), 'id="this-week"'], ['deals', DEALS, 'data-week-days'],
+  ['deals', only('/'), 'data-deals-days', carousel],
   ['deals', only('/shop/'), 'm-slide--week"'], ['deals', only('/shop/'), 'm-slide--storewide"'],
   ['deals', only('/'), 'data-deals-switch', switcher], ['deals', only('/', '/privacy-policy/'), 'highgrade-blaze-v4-deals-view', switcher],
   ['dealStrip', but('/'), 'class="deal-strip'],
@@ -44,7 +48,7 @@ const MARKS = [
   ['doctor', only('/getting-a-medical-card/'), 'class="p-doctor'],
   ['ageWeek', every, 'highgrade-blaze-v4-age-ok-at'],
 ].map(([name, where, text, also = () => true]) => ({ name, where, text, also }));
-// the files that ship only for features, and for which: any one of them is enough
+// the files that ship only for features, and for which: any one of them is enough, or the setting beside it
 const FILES = {
   'css/feat-deals.css': ['deals', 'dealStrip'], 'css/feat-deals-days.css': ['deals'], 'css/feat-chrome.css': ['announcement', 'careers'],
   'css/feat-signup.css': ['rewardsPopup', 'leadMagnets'], 'css/feat-rewards.css': ['rewards'], 'css/feat-account.css': ['account'],
@@ -52,9 +56,10 @@ const FILES = {
   'js/dates.js': ['deals', 'dealStrip', 'events'], 'js/deals.js': ['deals', 'dealStrip'], 'js/deals-days.js': ['deals'],
   'js/chrome.js': ['announcement', 'ageWeek'], 'js/access.js': ['access'], 'js/signup.js': ['rewardsPopup', 'leadMagnets'], 'js/calendar.js': ['events'],
 };
+const ONLY_WITH = { 'css/feat-deals-days.css': carousel, 'js/deals-days.js': carousel };
 const ALWAYS = ['js/menu.js', 'js/site.js']; // and the stylesheets that are not named feat-*
 // the check file (tools/feature-checks/) that looks after each feature
-const CHECKS = { deals: 'deals-days', dealStrip: 'deals-week', announcement: 'chrome', careers: 'chrome', rewardsPopup: 'signup', leadMagnets: 'signup', rewards: 'rewards', access: 'access', account: 'account', events: 'events', doctor: 'events', ageWeek: 'chrome' };
+const CHECKS = { deals: 'deals-week', dealStrip: 'deals-week', announcement: 'chrome', careers: 'chrome', rewardsPopup: 'signup', leadMagnets: 'signup', rewards: 'rewards', access: 'access', account: 'account', events: 'events', doctor: 'events', ageWeek: 'chrome' };
 const OPENS_ITSELF = ['m-join']; // a panel no button leads to
 
 // ---------- builds ----------
@@ -69,10 +74,13 @@ function copyOf(root) {
   return root;
 }
 
+// the options that build, and check, a site without the features in `off`
+const without = (off) => (off.length === NAMES.length ? ['--features-off'] : off.length ? ['--feature-off', off.join(',')] : []);
+
 // the site of that copy without the features in `off`
 function build(root, off) {
   const node = (...args) => { const r = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8' }); return { code: r.status, out: r.stdout || '', err: (r.stderr || '').trim() }; };
-  const flags = off.length === NAMES.length ? ['--features-off'] : off.length ? ['--feature-off', off.join(',')] : [];
+  const flags = without(off);
   const dir = path.join(root, 'dist'), made = node('src/build.mjs', ...flags), said = made.err.split('\n').filter(Boolean);
   if (made.code) return { said: said.slice(0, 3) };
   const pages = list(dir).filter((f) => f.endsWith('.html')).map((f) => ({ at: ('/' + path.relative(dir, f).split(path.sep).join('/')).replace(/\/index\.html$/, '/'), html: fs.readFileSync(f, 'utf8') }));
@@ -94,7 +102,7 @@ function faults(b, site, paths) {
     const more = at.filter((p) => !want.includes(p)), less = want.filter((p) => !at.includes(p));
     return { has, words: [...(more.length ? [`${name}: ${text} is on ${some(more)}`] : []), ...(less.length ? [`${name}: ${text} is missing on ${some(less)}`] : [])] };
   });
-  const want = [...ALWAYS, ...Object.keys(FILES).filter((f) => FILES[f].some((n) => site.has.includes(n)))], links = new Map();
+  const want = [...ALWAYS, ...Object.keys(FILES).filter((f) => FILES[f].some((n) => site.has.includes(n)) && (!ONLY_WITH[f] || ONLY_WITH[f](site)))], links = new Map();
   for (const p of b.pages) {
     const files = [...p.html.matchAll(/(?:href|src)="\/assets\/((?:css\/feat-|js\/)[\w.-]+)"/g)].map((m) => m[1]);
     for (const f of b.files.filter((x) => files.filter((y) => y === x).length !== 1)) links.set(f, [...(links.get(f) || []), p.at]);
@@ -125,10 +133,10 @@ export async function run(t) {
     const full = build(root, off);
     if (!full.pages) { t.check('as it is set: the site builds', full.said, []); return; }
     const paths = full.pages.map((p) => p.at), known = faults(full, { has: on, set }, paths);
-    const report = (say, f, without) => {
+    const report = (say, f, some) => {
       t.check(`${say}: it builds, without a warning`, f.said, []);
-      if (without) t.check(`${say}: nothing of it is left on a page`, f.left, []);
-      t.check(`${say}: the parts of ${without ? 'the others' : 'every feature'} are where they belong`, f.kept, []);
+      if (some) t.check(`${say}: nothing of it is left on a page`, f.left, []);
+      t.check(`${say}: the parts of ${some ? 'the others' : 'every feature'} are where they belong`, f.kept, []);
       t.check(`${say}: the stylesheets and scripts that ship are the ones it needs, each linked once on every page`, f.files, []);
       t.check(`${say}: no dead link, no button without its panel`, f.links, []);
       t.check(`${say}: no panel without its button`, f.alone, []);
@@ -136,22 +144,64 @@ export async function run(t) {
     };
     report('as it is set', known, false);
     // A fault the site has as it is set is reported above, once; every other build reports what is new
-    const look = (say, without, now = set) => {
-      const b = build(root, [...off, ...without]);
+    const look = (say, out, now = set) => {
+      const b = build(root, [...off, ...out]);
       if (!b.pages) { t.check(`${say}: it builds`, b.said, []); return; }
-      const f = faults(b, { has: on.filter((n) => !without.includes(n)), set: now }, paths);
-      report(say, Object.fromEntries(Object.entries(f).map(([k, found]) => [k, found.filter((x) => !known[k].includes(x))])), without.length > 0);
+      const f = faults(b, { has: on.filter((n) => !out.includes(n)), set: now }, paths);
+      report(say, Object.fromEntries(Object.entries(f).map(([k, found]) => [k, found.filter((x) => !known[k].includes(x))])), out.length > 0);
     };
 
     // ---------- each one alone, each group that shares a file, all of them ----------
     const groups = [...new Set(Object.values(FILES).map((names) => names.filter((n) => on.includes(n)).join(',')).filter((s) => s.includes(',')))].map((s) => s.split(','));
-    for (const without of [...on.map((n) => [n]), ...groups, ...(on.length > 1 ? [on] : [])]) look(without.length === on.length ? 'without all of them' : 'without ' + without.join(', '), without);
+    for (const out of [...on.map((n) => [n]), ...groups, ...(on.length > 1 ? [on] : [])]) look(out.length === on.length ? 'without all of them' : 'without ' + out.join(', '), out);
 
-    // ---------- the deals once a view is picked ----------
-    if (on.includes('deals')) for (const view of ['days', 'week']) {
-      const picked = { ...set, deals: { ...set.deals, view, switcher: false } };
+    // ---------- the ways to show the week's deals that it is not set to ----------
+    const is = set.deals.switcher ? 'both' : set.deals.view === 'week' ? 'week' : 'days';
+    const WAYS = { week: 'with the whole week on the home page for good', days: 'with the deals one day at a time for good', both: 'with both views and the preview control' };
+    if (on.includes('deals')) for (const way of Object.keys(WAYS).filter((w) => w !== is)) {
+      const picked = { ...set, deals: { ...set.deals, view: way === 'both' ? set.deals.view : way, switcher: way === 'both' } };
       fs.writeFileSync(file, JSON.stringify(picked, null, 2));
-      look(`with the deals as "${view}" for good, the preview control out`, [], picked);
+      look(WAYS[way], [], picked);
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+// A copy as above for a check that has to see the site in one more state, or the build refuse one. edit(file, (data) => { ... })
+// changes one file of src/content, always from what it was at the start; build() builds without what this run is without
+// -> '' or the first line it complains with; serve() -> the address of that build; end() stops the server and takes the copy away
+export function scratch(t) {
+  fs.mkdirSync(path.join(ROOT, 'tmp'), { recursive: true });
+  const root = copyOf(fs.mkdtempSync(path.join(ROOT, 'tmp/switches-'))), flags = without(NAMES.filter((n) => !t.on(n))), first = new Map();
+  let server = null;
+  return {
+    root, flags, dir: path.join(root, 'dist'),
+    edit(name, change) {
+      const f = path.join(root, 'src/content', name);
+      if (!first.has(f)) first.set(f, fs.readFileSync(f, 'utf8'));
+      const data = JSON.parse(first.get(f));
+      change(data);
+      fs.writeFileSync(f, JSON.stringify(data, null, 2));
+    },
+    build() { const r = spawnSync(process.execPath, ['src/build.mjs', ...flags], { cwd: root, encoding: 'utf8' }); return r.status ? (r.stderr || '').split('\n').find((x) => /\w/.test(x) && !/^(file:|node:|\s)/.test(x)) || 'no word' : ''; },
+    serve() {
+      server = spawn(process.execPath, ['tools/serve.mjs', '--root', 'dist', '--port', '0', '--not-found', '404.html'], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] });
+      return new Promise((res, rej) => {
+        let said = '';
+        const late = setTimeout(() => rej(new Error('the server of the copy did not start')), 15000);
+        server.stdout.on('data', (d) => { said += d; const at = /http:\/\/127\.0\.0\.1:\d+/.exec(said); if (at) { clearTimeout(late); res(at[0]); } });
+        server.on('exit', () => { clearTimeout(late); rej(new Error('the server of the copy stopped')); });
+      });
+    },
+    end() { if (server) server.kill(); fs.rmSync(root, { recursive: true, force: true }); },
+  };
+}
+// the same, changed, built and served in one go -> { base, root, dir, flags, end }
+export async function another(t, change) {
+  const site = scratch(t);
+  try {
+    change(site.edit);
+    const wrong = site.build();
+    if (wrong) throw new Error('the copy does not build: ' + wrong);
+    return { ...site, base: await site.serve() };
+  } catch (e) { site.end(); throw e; }
 }

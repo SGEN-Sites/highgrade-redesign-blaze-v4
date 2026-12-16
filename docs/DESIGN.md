@@ -29,13 +29,21 @@ Twelve additions, each with its own switch (`src/content/features.json`; the REA
 in both looks, and these are the rules they bring:
 
 - **The deals come first.** The week's deals are the home page's first section, right under the header, on white, and the
-  loudest thing on the site: the day and its percentage in NATS from edge to edge, the day's brands as equal tiles in full
-  rows, the week on seven buttons. The other version is the whole week: seven columns from Monday to the weekend, below
-  1024 px seven rows that start with today's, the largest. The hero, with the page's `<h1>`, follows on black. The hero's
-  small offer rotator and the three deal cards lower down make way.
+  loudest thing on the site. Today is one wide black card: the percentage in NATS set like a price tag ("% OFF" in two lines
+  beside the figure), the day and its date, all of its brands, two products of theirs, "Shop today's deals" and "Remind me".
+  Below it the next six days stand in one row, in the order they come, each with its date: six equal cards with the
+  percentage in red, one product, the brands and the reminder. From 1024 px all six fit (with larger text, on wider
+  screens than that); below it the row is swiped sideways, and a part of the next card is always in view. The page itself
+  never scrolls sideways. Under the row one line names the next store-wide sale. Every card measures itself, so its number
+  fills it at any width. The hero, with the page's `<h1>`, follows on black; its small offer rotator and the three deal
+  cards lower down make way.
+- **The other view of the week,** one day at a time (the day and its percentage from edge to edge, the brands as equal tiles,
+  the week on seven buttons), is kept behind `"view": "days"`. Its stylesheet and script ship only while it is on the page:
+  as the picked view, or with `"switcher": true`, which shows both views with a control to pick one.
 - **Red has one meaning: a discount.** Percentages are red on white. Inside a line of text a percentage is a small red
-  pill with white letters, readable on any ground. The one solid red surface is a store-wide sale. Today is black with white
-  letters, its percentage too, because red on black is hard to read. The month calendar on the Events page keeps to the
+  pill with white letters, readable on any ground. The one solid red surface is a store-wide sale: that day's card is red
+  with white letters, in the row and, on the day itself, as the wide card. Today is black with white letters, its
+  percentage too, because red on black is hard to read. The month calendar on the Events page keeps to the
   same: a sale day is red, a vendor day black, today has a black frame, days gone by are grey; on phones the days carry
   marks and the words are in the list below.
 - **Blue has one place: the accessibility button** (`#0b5cd6`, bottom left, with a white ring so it shows on
@@ -55,9 +63,11 @@ in both looks, and these are the rules they bring:
   no password field anywhere.
 - **Samples look like samples.** Sample brands are called "Sample ...", and the note of the data file stands in every section
   that shows its numbers.
-- **What a visitor chose does not flash.** The day, the version of the deals, a closed announcement and the accessibility
-  choices are attributes of `<html>`, set by a short script in `<head>` before the first paint; the stylesheets do the rest.
-  Without scripts the whole week, the events in words and the forms that stand on a page are still there.
+- **What a visitor chose does not flash.** The day, a closed announcement and the accessibility choices are attributes of
+  `<html>`, set by a short script in `<head>` before the first paint; the stylesheets do the rest. The week is put in its
+  order, with its dates, right behind its markup, before it is painted, and moves on by a day at midnight in Los Angeles.
+  Without scripts the whole week (seven cards alike, Monday to Sunday), the events in words and the forms that stand on a
+  page are still there.
 
 **How a switch works.** The page templates call a slot where an addition goes (`src/theme/features.mjs`); a slot whose switch
 is off returns nothing. The parts are in `src/theme/feat-*.mjs`, their styles in `src/styles/feat-*.css`, their behaviour in
@@ -130,11 +140,12 @@ The layout is the Blaze online store's; the look is this system. Templates `src/
 ## Motion
 
 Scroll reveals (fade-up with the light coming on, staggered), parallax, tilt, the pointer-follow key light, a seamless
-marquee (pauses on hover and focus), the days of the week's deals (one every 7 s, with a pause button, until the visitor
-takes over; with the deals switched off, the hero's auto-rotating promo strip instead), mega menus with hover intent, a
-continuous fast light sweep across the footer wordmark, HIGH GRADE set on one line (a band crosses it every 2 s; paused
-while off screen). All of it stops under `prefers-reduced-motion: reduce` and with "Stop motion" in the accessibility
-panel, and every revealed element is visible without JavaScript.
+marquee (pauses on hover and focus), mega menus with hover intent, a continuous fast light sweep across the footer
+wordmark, HIGH GRADE set on one line (a band crosses it every 2 s; paused while off screen). The week's deals stand still;
+only in the view that shows one day at a time do the days move on (one every 7 s, with a pause button, until the visitor
+takes over), and with the deals switched off the hero's promo strip rotates instead. All of it stops under
+`prefers-reduced-motion: reduce` and with "Stop motion" in the accessibility panel, and every revealed element is visible
+without JavaScript.
 
 ## Accessibility
 

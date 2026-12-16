@@ -37,12 +37,12 @@ date too (`privacy.effective` in `src/content/site.json`); nothing else has to c
 
 | Switch | What a visitor gets | What else can be set beside it |
 |---|---|---|
-| `deals` | The week's deals lead the home page: one deal a day, with all of its brands. The whole week is on the Deals page too, and two slides lead the menu's banner | `view`: `days` (one day at a time) or `week` (seven days side by side). `switcher`: the "Preview only" control that shows both; set it to `false` once one is picked |
+| `deals` | The week's deals lead the home page: today's deal large, with its brands and two of their products, and the next six days in a row below it, each with its date. The Deals page has the same week, and two slides lead the menu's banner | `view`: `week` (that one) or `days` (one day at a time). `switcher`: `true` puts both on the home page, with a control to pick one, for a preview |
 | `dealStrip` | Today's deal in one line under the header, on every page but the home page | |
 | `announcement` | A bar at the very top, for a message such as "High Grade is now hiring. Apply here". Closed, it stays away for the rest of the visit | `text`, `cta`, `href`, and `id`: give a new message a new one, so people who closed the last one see it |
 | `careers` | The Careers link in the footer stands out | `tag`: the words next to it |
 | `rewardsPopup` | The rewards sign-up, which opens by itself once per visit, after the 21+ answer and the cookie choice, and never again for someone who has signed up | `afterSeconds` |
-| `leadMagnets` | "Remind me of this deal" on each day's deal, and the first-customer offer between two rows of the menu | |
+| `leadMagnets` | "Remind me" on each day's deal, and the first-customer offer between two rows of the menu | |
 | `rewards` | How points work and what they get you, on the Rewards page | |
 | `access` | An accessibility button on every page: larger text, higher contrast, underlined links, no motion. The choices are remembered | |
 | `account` | The My account page: sign in with a phone number or an email and a code (there are no passwords), what a member sees, and the sign-up | |
@@ -62,13 +62,17 @@ What the store has not confirmed yet is a sample: brands are called "Sample ..."
 
 | File | What it holds | Where it shows |
 |---|---|---|
-| `src/content/weekly-deals.json` | each weekday's percentage and brands; the store-wide sale and its days, written as "the first and third Saturday of the month" | home page, Deals, the strip, the menu's banner, the calendar, the reminder |
+| `src/content/weekly-deals.json` | each weekday's percentage, brands and up to two products of the menu; the store-wide sale, its products and its days, written as "the first and third Saturday of the month" | home page, Deals, the strip, the menu's banner, the calendar, the reminder |
 | `src/content/events.json` | the vendor days: title, time, one line, and a rule for the days | the calendar |
 | `src/content/rewards.json` | points per dollar, what points get you, and the sample member with past orders | Rewards, My account |
 | `src/content/menu.json` | the demo menu ([below](#the-menu)) | Shop |
 
 To replace the first three: put the real values in, set `"sample"` to `false` and empty the `"note"`; the notes go with the
 next build. The sample member on My account stays a sample until the page is connected.
+
+The build checks the week and stops, saying what is wrong, when a weekday is missing or there twice, a percentage is not
+between 1 and 99, a day has no brands, or a product is not on the menu, not from one of that day's brands, there twice or
+the third one. A day may have no products: its card then has no picture.
 
 ## The menu
 
@@ -128,7 +132,8 @@ node tools/dark-parity.mjs                                  # theme and addition
 ```
 
 The checks follow the switches in `src/content/features.json`; a build made with `--feature-off` is checked with the same
-option. `features-check` also builds the site without each addition and looks for anything left behind (`--only switches`).
+option. `features-check` also builds the site without each addition and looks for anything left behind (`--only switches`),
+and while the whole week is the picked view of the deals it checks the other one on a copy of the site that shows both.
 
 `src/content/site.json` holds every brand fact with the place in the mockup it came from; `src/content/menu.json` the
 demo menu; `src/content/ia.json` the navigation, mega menus and footer; templates are in `src/theme/` (the menu:

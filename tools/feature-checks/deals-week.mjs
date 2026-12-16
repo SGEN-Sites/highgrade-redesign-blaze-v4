@@ -1,27 +1,29 @@
-// deals-week.mjs - the week's deals: what is known before the first paint (the weekday, a sale day, the chosen view), the
-// section that holds both views and its preview control, the whole week (on the home page and on /deals/), the strip with
-// today's deal on every other page, and the two slides in the menu's banner.
-// What a visitor should see is worked out here from src/content/weekly-deals.json and the switches in features.json, so
-// this file still holds when the real deals arrive, when a view is picked and when a part is switched off.
+// deals-week.mjs - the week's deals: what is known before the first paint (the weekday, the sale days), the whole week on the
+// home page and on /deals/ (today large, the next six days in one row of equal cards, which is swiped below 1024px),
+// the strip with today's deal on every other page, the two slides in the menu's banner, and the new day at midnight.
+// What a visitor should see is worked out here from src/content/weekly-deals.json and the switches in features.json, so this
+// file still holds when the real deals arrive, when the other view is picked and when a part is switched off. The other view,
+// and the control that shows both, are checked by deals-days.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
 import '../../src/theme/features.mjs'; // before the part: the two import each other
 import { prePaint, homeDeals, strip } from '../../src/theme/feat-deals.mjs';
+import { loadAll } from '../../src/lib/data.mjs';
+import { another, scratch } from './switches.mjs';
 
 export const title = 'deals-week';
-const read = (f) => JSON.parse(fs.readFileSync(new URL('../../src/content/' + f, import.meta.url), 'utf8'));
-const weekly = read('weekly-deals.json'), setting = read('features.json').deals;
+const data = loadAll(), { weekly, menu } = data, setting = data.features.deals;
 const sale = weekly.storewide, KEY = 'highgrade-blaze-v4-deals-view';
 const RED = 'rgb(188, 36, 38)', BLACK = 'rgb(10, 10, 10)', WHITE = 'rgb(255, 255, 255)';
-const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
 
-// ---------- the calendar, worked out again ----------
+// ---------- the calendar, worked out again. A date is '2026-12-16' ----------
 const plus = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const dow = (s) => new Date(s + 'T00:00:00Z').getUTCDay();
 const isSale = (s) => sale.rule.some((r) => r.weekday === dow(s) && r.nth === Math.ceil(Number(s.slice(8)) / 7));
 const days = (s, n) => Array.from({ length: n }, (_, i) => plus(s, i));
 const salesFrom = (s) => days(s, 7).filter(isSale).map(dow); // the weekdays whose next date is a sale day
-const inWords = (s) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(s + 'T00:00:00Z'));
+const words = (s, o) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...o }).format(new Date(s + 'T00:00:00Z'));
+const inWords = (s) => words(s, { weekday: 'long', month: 'long', day: 'numeric' }), short = (s) => words(s, { month: 'short', day: 'numeric' }); // Dec 16
 const nextSale = (s) => inWords(days(s, 400).find(isSale));
 // a day in the middle of a week with one sale ahead, a sale day, a day with no sale in the week that starts with it, and a
 // day in December with its next sale in January. The last two need not exist for every rule
@@ -35,35 +37,180 @@ const STORE = upper(sale.line.replace(/^\d+% off /, ''));
 const few = (xs) => (xs.length > 2 ? `${xs[0]}, ${xs[1]} and ${xs.length - 2} more` : xs.join(' and '));
 const longLine = (s) => (isSale(s) ? `Today: ${sale.line}` : `${dayOf(dow(s)).day}: ${dayOf(dow(s)).percent}% off ${few(dayOf(dow(s)).brands)}`);
 const shortLine = (s) => (isSale(s) ? longLine(s) : `${dayOf(dow(s)).short}: ${dayOf(dow(s)).percent}% off ${dayOf(dow(s)).brands.length} brands`);
-const view = setting.view === 'week' ? 'week' : 'days', other = view === 'week' ? 'days' : 'week';
+const view = setting.view === 'week' ? 'week' : 'days';
+// the card of the date s: the lead card is today's. Two products beside today's deal, one on every other card
+const card = (s, lead, remind) => {
+  const d = dayOf(dow(s)), red = isSale(s), n = red ? sale.percent : d.percent;
+  return { day: dow(s), name: d.day, today: lead ? 'Today' : '', date: short(s), current: lead ? 'date' : null, heard: `${n}% off`, number: `${n} % OFF`, brands: red ? [] : d.brands, store: red ? [sale.title, STORE] : [],
+    pictures: ((red ? sale.products : d.products) || []).slice(0, lead ? 2 : 1), does: [...(lead ? ['/shop/'] : []), ...(remind ? ['m-remind ' + dow(s)] : [])], says: [...(lead ? ["Shop today's deals"] : []), ...(remind ? [`Remind me of ${d.day}'s deal`] : [])],
+    ground: red ? RED : lead ? BLACK : WHITE, colour: red || lead ? WHITE : RED };
+};
+const weekOf = (s, remind) => days(s, 7).map((x, i) => card(x, !i, remind));
+// the line below the week: the next sale, and on a sale day, when the red card says it all, the one after it
+const after = (s) => nextSale(isSale(s) ? plus(s, 1) : s), titled = (s) => (isSale(s) ? 'Next ' + lower(sale.title) : sale.title);
+const below = (s) => `${titled(s)}: ${sale.line}, ${after(s)}`;
 
 // ---------- in the page ----------
-const shownView = `[...document.querySelectorAll('[data-deals] > [data-deals-view]')].filter((e) => e.getClientRects().length).map((e) => e.dataset.dealsView)`;
 const known = `(({ dow, storewide, saleDow, dealsView }) => ({ dow, storewide, saleDow, dealsView }))(document.documentElement.dataset)`;
 const should = (s, more) => ({ dow: String(dow(s)), ...(isSale(s) ? { storewide: '' } : {}), ...(salesFrom(s).length ? { saleDow: salesFrom(s).join(' ') } : {}), ...more });
 // larger text, the way the accessibility panel sets it; without that panel the root size alone
 const SIZES = ['normal text', 'larger text', 'the largest text'];
 const grow = (i) => `(() => { const h = document.documentElement; if (${i}) h.setAttribute('data-a11y-text', '${i}'); else h.removeAttribute('data-a11y-text'); h.style.fontSize = ['', '112.5%', '125%'][${i}]; })()`;
-// the same tab on another address, without some of the scripts or with none at all
-async function again(page, url, { block, none } = {}) {
+// What a visitor sees of the week. Words and pictures are measured by their ink: the box of a NATS word is four times as high
+// as its letters, and a product picture has air around the product
+const TOOLS = `window.dw = (() => {
+  const seen = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible';
+  const say = (e) => e.textContent.replace(/\\s+/g, ' ').trim();
+  const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+  const week = () => [...document.querySelectorAll('[data-week]')].find(seen);
+  const lead = () => week().querySelector('.dw__lead'), rest = () => week().querySelector('.dw__rest');
+  const cards = () => [...week().querySelectorAll('.dw__day')].filter(seen);
+  const name = (i) => i.getAttribute('src').split('/').pop().replace(/-480\\.webp$/, '');
+  const list = () => cards().map((c) => {
+    const all = (q) => [...c.querySelectorAll(q)].filter(seen), own = (e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(' ').replace(/\\s+/g, ' ').trim();
+    return { day: +c.dataset.day, name: all('.dw__name').map(say).join(), today: all('.dw__today').map(say).join(), date: all('[data-date]').map(say).join(), current: c.getAttribute('aria-current'), heard: all('.dw__pct .sr-only').map(say).join(),
+      number: all('.dw__pct [aria-hidden=true]').flatMap((e) => (e.children.length ? [...e.children].map(say) : [say(e)])).join(' '), brands: all('.dw__brands li').map(say), store: [...all('.dw__saletag').map(say), ...all('.dw__store').map(own)], pictures: all('img').map(name),
+      does: all('a, button').map((b) => (b.dataset.open ? b.dataset.open + ' ' + b.dataset.remindDay : b.getAttribute('href'))), says: all('a, button').map(say), ground: getComputedStyle(c).backgroundColor, colour: getComputedStyle(c.querySelector('.dw__pct')).color };
+  });
+  // every word that shows, with the edges of its letters; lines: over how many lines it goes
+  const pen = document.createElement('canvas').getContext('2d');
+  const text = (within) => {
+    const out = [], walk = document.createTreeWalker(within, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const e = n.parentElement;
+      if (!n.data.trim() || !seen(e) || e.closest('.sr-only, script')) continue;
+      const s = getComputedStyle(e);
+      pen.font = [s.fontStyle, s.fontWeight, s.fontSize, s.fontFamily].join(' '); pen.letterSpacing = s.letterSpacing === 'normal' ? '0px' : s.letterSpacing;
+      for (const m of n.data.matchAll(/\\S+/g)) {
+        const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
+        const rows = [...g.getClientRects()].filter((r) => r.width > 0), k = pen.measureText(s.textTransform === 'uppercase' ? m[0].toUpperCase() : m[0]), up = k.fontBoundingBoxAscent;
+        rows.forEach((r) => out.push({ e, w: m[0], px: parseFloat(s.fontSize), bold: +s.fontWeight >= 700, colour: s.color, lines: new Set(rows.map((x) => Math.round(x.top))).size, top: Math.round(r.top), wide: k.width, l: rows.length > 1 ? r.left : r.left - k.actualBoundingBoxLeft, r: rows.length > 1 ? r.right : r.left + k.actualBoundingBoxRight, t: r.top + up - k.actualBoundingBoxAscent, b: r.top + up + k.actualBoundingBoxDescent }));
+      }
+    }
+    return out;
+  };
+  const parts = new Map(); // of a picture: the part that is not see-through, in shares of its size
+  const ink = (i) => {
+    if (!i.naturalWidth) return box(i); // load() has said so
+    if (!parts.has(i.currentSrc)) {
+      const c = document.createElement('canvas'), w = c.width = 240, h = c.height = Math.round(240 * i.naturalHeight / i.naturalWidth), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data; let l = w, r = 0, t = h, b = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 127) { l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1); }
+      parts.set(i.currentSrc, [l / w, t / h, r / w, b / h]);
+    }
+    const [l, t, r, b] = parts.get(i.currentSrc), x = box(i);
+    return { l: x.l + l * x.w, t: x.t + t * x.h, r: x.l + r * x.w, b: x.t + b * x.h };
+  };
+  const pictures = () => cards().flatMap((c) => [...c.querySelectorAll('img')].filter(seen).map((i) => ({ c, i })));
+  const hit = (a, b, by = 0.5) => a.l < b.r - by && a.r > b.l + by && a.t < b.b - by && a.b > b.t + by;
+  const within = (a, b, by = 0) => a.l >= b.l + by && a.r <= b.r - by && a.t >= b.t + by && a.b <= b.b - by;
+  return { seen, say, box, week, lead, rest, cards, list, text, ink, pictures, hit, within,
+    // the pictures that show, there: a picture loads when its card comes onto the screen, so every card has its turn
+    async load() {
+      const there = (p) => p.complete && p.naturalWidth > 0, y = scrollY;
+      for (const { c, i: p } of pictures()) if (!there(p)) { c.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' }); for (let i = 0; i < 80 && !there(p); i++) await new Promise((f) => setTimeout(f, 50)); }
+      rest().scrollTo({ left: 0, behavior: 'instant' }); scrollTo({ top: y, behavior: 'instant' });
+      return pictures().filter(({ i }) => !there(i)).map(({ i }) => name(i) + ' does not load');
+    },
+    // the week's shape: today's card as wide as the content, the six in one row, equal, from its left edge to its right edge,
+    // where it is swiped once it stands at its end. \`all\`: the six fit, and nothing is swiped
+    shape(all) {
+      const out = [], near = (a, b) => Math.abs(a - b) <= 1, top = box(week().querySelector('.dw__top')), next = box(week().querySelector('.dw__next')), r = rest(), R = box(r);
+      const L = box(lead().firstElementChild), b = [...r.children].map(box), swiped = r.scrollWidth > r.clientWidth + 1;
+      if (lead().children.length !== 1 || b.length !== 6) return ['not one card and six, but ' + lead().children.length + ' and ' + b.length];
+      if (!near(L.l, top.l) || !near(L.r, top.r) || !near(L.l, next.l) || !near(L.r, next.r)) out.push("today's card is not as wide as what stands above and below it");
+      for (const [k, what] of [['t', 'tops'], ['h', 'heights'], ['w', 'widths']]) if (Math.max(...b.map((x) => x[k])) - Math.min(...b.map((x) => x[k])) > 0.6) out.push('the six have different ' + what + ': ' + b.map((x) => Math.round(x[k])).join(' '));
+      if (b.some((x, i) => i && x.l - b[i - 1].r < 8)) out.push('cards less than 8px apart');
+      if (b[0].t - L.b < 8 || next.t - b[0].b < 8) out.push('less than 8px above or below the six');
+      if (b.some((x) => x.t < R.t - 0.5 || x.b > R.b + 0.5)) out.push('the row cuts its cards off at the top or bottom');
+      if (swiped !== !all) out.push(swiped ? 'the six do not fit: the row is ' + r.scrollWidth + ' wide in ' + r.clientWidth : 'the row is not swiped');
+      if (!near(b[0].l, L.l)) out.push("the row does not start at today's left edge");
+      if (swiped) {
+        if (R.l > 0.5 || R.r < innerWidth - 0.5) out.push("the row does not run to the screen's edges");
+        const peek = b.map((x) => (Math.min(x.r, innerWidth) - Math.max(x.l, 0)) / x.w).find((x) => x < 0.995) || 0;
+        if (innerWidth < 1024 && (peek < 0.12 || peek > 0.92)) out.push('nothing shows that the row goes on: ' + Math.round(peek * 100) + '% of the next card is in view');
+        if (b[0].w > innerWidth - 2 * L.l + 1) out.push('a card is wider than the content');
+        const was = r.scrollLeft; r.scrollTo({ left: r.scrollWidth, behavior: 'instant' }); const end = box(r.lastElementChild); r.scrollTo({ left: was, behavior: 'instant' });
+        if (!near(end.r, L.r)) out.push('swiped to its end, the last card ends at ' + Math.round(end.r) + ' instead of ' + Math.round(L.r));
+      } else if (!near(b[5].r, L.r)) out.push("the row does not end at today's right edge");
+      return out;
+    },
+    // what is cut, torn, too small, or lies on something else. \`long\`: names that may break where their place is narrower
+    loose(long) {
+      const out = [], all = text(week().parentElement), touch = innerWidth < 1024, press = [...week().querySelectorAll('a, button')].filter(seen);
+      for (const c of cards()) {
+        const C = box(c), who = c.querySelector('.dw__name').textContent, own = all.filter((w) => c.contains(w.e)), img = [...c.querySelectorAll('img')].filter(seen).map((i) => [i, ink(i)]), btn = press.filter((b) => c.contains(b));
+        for (const w of own) if (!within(w, C, 4)) out.push(who + ': "' + w.w + '" reaches the edge of its card (' + [w.l - C.l, w.t - C.t, C.r - w.r, C.b - w.b].map(Math.round).join(' ') + ')');
+        for (const [i, p] of img) {
+          if (!within(p, C, 4)) out.push(who + ': the picture ' + name(i) + ' reaches the edge of its card');
+          if (Math.abs(i.clientWidth * i.naturalHeight / i.naturalWidth - i.clientHeight) > 1.5 && getComputedStyle(i).objectFit !== 'contain') out.push(who + ': the picture ' + name(i) + ' is out of shape');
+          for (const w of own) if (hit(w, p, -4)) out.push(who + ': "' + w.w + '" touches the picture ' + name(i));
+          for (const b of btn) if (hit(box(b), p, 1)) out.push(who + ': a button lies on the picture ' + name(i));
+        }
+        if (img.length > 1 && hit(img[0][1], img[1][1], 1)) out.push(who + ': the two pictures lie on each other');
+        const first = own.find((w) => w.e.closest('.dw__brands, .dw__store')), digits = own.find((w) => w.e.matches('.dw__n'));
+        if (first && first.t > digits.t && first.l < digits.r && first.t - digits.b < 8) out.push(who + ': "' + first.w + '" stands ' + Math.round(first.t - digits.b) + 'px under the number');
+        for (const b of btn) { if (!within(box(b), C, -0.5)) out.push(who + ': "' + say(b) + '" sticks out of its card'); for (const o of btn) if (o !== b && hit(box(o), box(b))) out.push(who + ': its buttons lie on each other'); }
+      }
+      all.forEach((w, i) => {
+        for (const o of all.slice(i + 1)) if (hit(w, o)) out.push('"' + w.w + '" and "' + o.w + '" lie on each other');
+        for (const b of press) if (!b.contains(w.e) && hit(w, box(b))) out.push('"' + w.w + '" lies on "' + say(b) + '"');
+        const up = w.e.closest('li, p, h2, h3, a, button');
+        if (w.lines > 1 && !/-/.test(w.w) && !(long && w.wide > up.clientWidth - 2 * parseFloat(getComputedStyle(up).paddingLeft) - 1)) out.push('"' + w.w + '" is torn');
+        if (w.px < 12.99) out.push('"' + w.w + '" has ' + w.px.toFixed(1) + 'px');
+        if (!w.e.closest('.dw__rest') && (w.l < 0 || w.r > innerWidth)) out.push('"' + w.w + '" runs off the screen');
+      });
+      for (const b of press) {
+        const B = box(b); if (B.h < (touch ? 43.5 : 39.5)) out.push('"' + say(b) + '" is ' + Math.round(B.h) + 'px high');
+        if (new Set(all.filter((w) => b.contains(w.e)).map((w) => w.top)).size > 1) out.push('"' + say(b) + '" stands in two lines');
+      }
+      for (const e of week().querySelectorAll('*')) if (seen(e) && !e.contains(rest()) && !e.matches('.dw__pics, .dw__head') && !e.closest('.sr-only') && getComputedStyle(e).display !== 'inline' && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push((e.className || e.tagName) + ' is wider than its place');
+      if (document.documentElement.scrollWidth > innerWidth || document.body.scrollWidth > innerWidth) out.push('the page scrolls sideways');
+      return [...new Set(out)];
+    },
+    // buttons and links that do not answer a press near their edges: something lies over them, if only an empty box
+    covered: () => [...week().querySelectorAll('a, button')].filter(seen).flatMap((e) => {
+      e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      const r = box(e), x = (r.l + r.r) / 2, y = (r.t + r.b) / 2;
+      return [['top', x, r.t + 1], ['bottom', x, r.b - 1], ['left', r.l + 2, y], ['right', r.r - 2, y]].filter(([, X, Y]) => !e.contains(document.elementFromPoint(X, Y))).map(([side, X, Y]) => { const o = document.elementFromPoint(X, Y); return side + ' of "' + say(e) + '" lies under ' + (o ? o.className || o.tagName : 'nothing'); });
+    }),
+    // a day without products, on today's card and on another one
+    bare() { for (const c of [cards()[0], cards()[1]]) c.querySelectorAll('.dw__pics').forEach((e) => e.remove()); },
+    // seven brands on today's card and on another one: 24 letters in one word, 24 in three
+    stretch() { for (const c of [cards()[0], cards().slice(1).find((x) => !x.classList.contains('is-sale'))]) { const l = [...c.querySelectorAll('.dw__brands')][0]; l.innerHTML = ['Supercalifragilisticexpi', 'Golden Coast Cultivators', ...Array(5).fill('Evergreen Collective')].map((b) => '<li>' + b + '</li>').join(' '); } },
+  };
+})(); true`;
+// the same tab on another address, without some of the scripts or with none at all. The tools come along
+async function again(page, url, { block, none, settle = 500 } = {}) {
   await page.send('Network.enable');
   await page.send('Network.setCacheDisabled', { cacheDisabled: true });
   await page.send('Network.setBlockedURLs', { urls: block || [] });
   await page.send('Emulation.setScriptExecutionDisabled', { value: !!none });
-  await page.send('Page.navigate', { url });
-  await new Promise((r) => { setTimeout(r, 900); });
+  await page.pg.goto(url, { settle });
+  await page.eval(TOOLS);
 }
+// a page with the week on show. The home page shows it when it is the view that was picked, or asked for by the address
+const HOME = setting.switcher || view === 'week', PAGES = [...(HOME ? ['/'] : []), '/deals/'];
+const at = (p, s) => `${p}?today=${s}${p === '/' && setting.switcher ? '&deals=week' : ''}`;
+async function open(t, p, s, o = {}) { const page = await t.visit(at(p, s), o); await page.eval(TOOLS); return page; }
 
 export async function run(t) {
   const deals = t.on('deals'), bar = t.on('dealStrip');
   if (deals || bar) await beforePaint(t, deals);
   if (deals) {
-    await bothViews(t);
+    await homePage(t);
+    await refused(t);
+    await order(t);
     await week(t);
+    await fits(t);
+    await between(t);
+    await noReminder(t);
+    await looks(t);
+    await without(t);
     await banner(t);
   }
   if (bar) await dealStrip(t, deals);
-  if (deals || bar) { await newDay(t, deals, bar); await fits(t, deals); }
+  if (deals || bar) { await newDay(t, deals, bar); await stripFits(t, bar); }
   const ctx = (d, s) => ({ weekly, site: { theme: 'bw' }, features: { deals: { on: d }, dealStrip: { on: s } } });
   t.check('with both features off nothing runs in <head>', [prePaint(ctx(false, false), '/'), prePaint(ctx(false, false), '/faq/')], ['', '']);
   t.ok('with only the strip on, the home page gets no view', !prePaint(ctx(false, true), '/').includes('deals-view') && prePaint(ctx(false, true), '/faq/').includes('data-dow'));
@@ -84,181 +231,128 @@ async function beforePaint(t, deals) {
   await p.send('Emulation.setTimezoneOverride', { timezoneId: 'Pacific/Kiritimati' }); // 21 hours or more ahead
   await again(p, t.base + '/faq/');
   t.check('today is the day in Los Angeles, wherever the visitor is', await p.eval('document.documentElement.dataset.dow'), String(weekly.days.find((d) => d.day === la).weekday));
-  await again(p, `${t.base}/?today=${SALE}`, { block: ['*/dates.js', '*/deals.js', '*/deals-days.js'] });
-  t.check('it does not wait for a script file', [await p.eval(known), deals ? await p.eval(shownView) : []], [should(SALE, home), deals ? [view] : []]);
   await p.close();
+  if (!deals) return;
+  // the week is in its place before any script file has come, and nothing moves when they do
+  const places = "dw.cards().map((c) => [+c.dataset.day, dw.say(c.querySelector('.dw__when')), ...Object.values(dw.box(c)).map(Math.round)]).concat([['below', Math.round(dw.box(dw.week().querySelector('.dw__next')).t)]])";
+  for (const [url, width] of PAGES.flatMap((u) => [[u, 1440], [u, 375]])) {
+    const q = await open(t, url, SALE, { width }), full = await q.eval(places);
+    await again(q, t.base + at(url, SALE), { block: ['*/dates.js', '*/deals.js', '*/deals-days.js'] });
+    t.check(`${url} at ${width}: the week's order, its dates and every place are there without a script file, so nothing jumps when they arrive`, [await q.eval(known), await q.eval(places)], [should(SALE, url === '/' ? home : {}), full]);
+    await q.close();
+  }
 }
 
-// ---------- the section holds both views ----------
-async function bothViews(t) {
-  let p = await t.visit(`/?today=${SOON}`);
+// ---------- the home page: which view, and what ships for it ----------
+async function homePage(t) {
+  const html = t.read('index.html'), both = !!setting.switcher, carousel = both || view !== 'week', p = await t.visit(`/?today=${SOON}`);
+  const shown = `[...document.querySelectorAll('[data-deals] > [data-deals-view]')].filter((e) => e.getClientRects().length).map((e) => e.dataset.dealsView)`;
   t.check('the rule of the sale days is on the section', await p.eval("JSON.parse(document.querySelector('[data-deals]').dataset.rule)"), sale.rule);
-  t.check('one view shows, the one from the settings', await p.eval(shownView), [view]);
+  t.check('one view shows, the one from the settings', await p.eval(shown), [view]);
   t.check('the note about the sample stands there once, as long as there is one', await p.eval("[...document.querySelectorAll('#deals .s-note')].filter((e) => e.getClientRects().length).map((e) => e.textContent)"), weekly.note ? [weekly.note] : []);
+  t.check('the day-by-day view, its stylesheet and its script are there only when they are needed', ['data-deals-days', 'feat-deals-days.css', 'deals-days.js'].map((x) => html.includes(x)), [carousel, carousel, carousel]);
+  t.check('the preview control and the name its choice is kept under only with the switcher', ['data-deals-switch', KEY].map((x) => html.includes(x)), [both, both]);
+  if (!both) {
+    const other = view === 'week' ? 'days' : 'week';
+    await p.eval(`sessionStorage.setItem('${KEY}', '${other}')`);
+    await again(p, `${t.base}/?deals=${other}`);
+    t.check('neither an old link nor a choice of this visit brings the other view back', [await p.eval(shown), await p.eval('document.documentElement.dataset.dealsView')], [[view], view]);
+  }
   await again(p, t.base + '/', { none: true });
-  t.check('without scripts the whole week shows, and no control that needs one', [await p.eval(shownView), await p.eval("[...document.querySelectorAll('[data-deals-to]')].some((e) => e.getClientRects().length > 0)")], [['week'], false]);
+  t.check('without scripts the whole week shows, and no control that needs one', [await p.eval(shown), await p.eval("[...document.querySelectorAll('[data-deals-to]')].some((e) => e.getClientRects().length > 0)")], [['week'], false]);
   await p.close();
-
-  const ctx = (d) => ({ weekly, site: { theme: 'bw' }, features: { deals: { on: true, ...d }, dealStrip: { on: true } } });
-  t.ok('once a view is picked the control is gone, and neither an old link nor this visit brings the other view back', ['days', 'week'].every((v) => {
-    const head = prePaint(ctx({ view: v, switcher: false }), '/');
-    return !/data-deals-(switch|to)/.test(homeDeals(ctx({ view: v, switcher: false }))) && head.includes(`'data-deals-view','${v}'`) && !/sessionStorage|deals=/.test(head);
+  const ctx = (d) => ({ ...data, features: { ...data.features, deals: { on: true, ...d } } });
+  t.ok('each setting prints its own view, and the week behind both', [['days', false], ['week', false], ['week', true], ['days', true]].every(([v, switcher]) => {
+    const h = homeDeals(ctx({ view: v, switcher })), head = prePaint(ctx({ view: v, switcher }), '/');
+    return h.includes('data-week-days') && h.includes('data-deals-days') === (switcher || v === 'days') && /data-deals-(switch|to)/.test(h) === switcher && head.includes(`'${v}'`) && /sessionStorage|deals=/.test(head) === switcher;
   }));
-  if (!setting.switcher) return;
-
-  for (const [what, url, o, want] of [
-    ['the address', `/?deals=${other}`, {}, other],
-    ['the choice of this visit', '/', { session: { [KEY]: other } }, other],
-    ['the address before the choice of this visit', `/?deals=${view}`, { session: { [KEY]: other } }, view],
-    ['the setting when neither names a view', '/?deals=month', { session: { [KEY]: 'year' } }, view],
-  ]) {
-    p = await t.visit(url, o);
-    t.check(`the view follows ${what}`, await p.eval(shownView), [want]);
-    await p.close();
-  }
-  p = await t.visit(`/?deals=${other}`);
-  await again(p, t.base + '/');
-  t.check('a shared link keeps its view for the rest of the visit', await p.eval(shownView), [other]);
-  await again(p, t.base + '/', { block: ['*/dates.js', '*/deals-days.js'] });
-  await p.click(`[data-deals-to="${view}"]`);
-  t.check('the control works without the calendar script', await p.eval(shownView), [view]);
-  await p.close();
-
-  const LABEL = 'Two versions: pick one';
-  for (const width of [1440, 1024, 768, 375, 320]) {
-    const at = ` at ${width}`;
-    p = await t.visit(`/?today=${SOON}&deals=days#deals`, { width });
-    t.check('the control says what it is' + at, await p.eval("document.querySelector('[data-deals-switch]').innerText.split('\\n').map((s) => s.trim()).filter(Boolean)"), [LABEL, 'Day by day', 'Whole week']);
-    if (width === 1440) {
-      await p.send('Accessibility.enable');
-      const { root } = await p.send('DOM.getDocument'), { nodeId } = await p.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-deals-switch]' });
-      const { nodes } = await p.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
-      t.check('and is called that for a screen reader', [nodes[0].role.value, nodes[0].name.value], ['group', LABEL]);
-    }
-    const state = `({ on: [...document.querySelectorAll('[data-deals-to]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent), view: ${shownView}, search: location.search, hash: location.hash, kept: sessionStorage.getItem('${KEY}'), same: window.__same === 1 })`;
-    await p.eval('window.__same = 1');
-    for (const [v, label] of [['week', 'Whole week'], ['days', 'Day by day']]) {
-      await p.eval(grow(0));
-      await p.click(`[data-deals-to="${v}"]`);
-      t.check(`"${label}" changes the view at once and goes into the address` + at, await p.eval(state), { on: [label], view: [v], search: `?today=${SOON}&deals=${v}`, hash: '#deals', kept: v, same: true });
-      for (const i of [0, 1, 2]) {
-        await p.eval(grow(i)); await t.sleep(150);
-        // free: a press anywhere on its buttons reaches them. clash: words of the view that lie under it. whole: its words
-        // stand on one line each and nothing of it is cut or off the screen
-        const box = await p.eval(`(() => {
-          const r = (e) => e.getBoundingClientRect(), ctl = document.querySelector('[data-deals-switch]'), c = r(ctl), shown = [...document.querySelectorAll('[data-deals] > [data-deals-view]')].find((e) => e.getClientRects().length), w = r(shown), to = [...document.querySelectorAll('[data-deals-to]')];
-          const lines = (e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size; };
-          const free = to.every((b) => [0.15, 0.5, 0.85].every((x) => [0.15, 0.5, 0.85].every((y) => b.contains(document.elementFromPoint(r(b).left + r(b).width * x, r(b).top + r(b).height * y)))));
-          const clash = [...shown.querySelectorAll('*')].filter((e) => !e.children.length && e.textContent.trim() && e.getClientRects().length && getComputedStyle(e).visibility === 'visible' && !e.closest('.sr-only')).filter((e) => { let up = e; while (getComputedStyle(up).display === 'inline') up = up.parentElement; const a = r(e), b = r(up); return a.left < c.right && a.right > c.left && b.top < c.bottom && b.bottom > c.top; }).map((e) => e.textContent);
-          return { left: Math.round(c.left - w.left), right: Math.round(w.right - c.right), top: Math.round(c.top - r(document.querySelector('[data-deals]')).top), free, clash, whole: [...ctl.children].every((e) => lines(e) === 1 && e.scrollWidth <= e.clientWidth + 1 && r(e).left >= c.left && r(e).right <= c.right) && c.left >= 0 && c.right <= innerWidth, tall: to.map((e) => Math.round(r(e).height)) };
-        })()`);
-        if (width < 768) t.ok(`above "${label}" it is as wide as the content, with 44px buttons that nothing covers${at}, ${SIZES[i]}`, box.left === 0 && box.right === 0 && box.free && box.whole && !box.clash.length && box.tall.every((h) => h >= 44), JSON.stringify(box));
-        else t.ok(`over "${label}" it stands at the top right, covers no word and is covered by nothing${at}, ${SIZES[i]}`, box.right === 0 && box.left > 180 && box.top < 30 && box.free && box.whole && !box.clash.length, JSON.stringify(box));
-      }
-    }
-    await p.close();
-  }
 }
 
-// ---------- the whole week ----------
-// what a visitor sees of it, in the order it has on the screen
-const WEEK = `(() => {
-  const shown = (e) => e.getClientRects().length > 0, say = (e) => e.textContent.replace(/\\s+/g, ' ').trim();
-  const list = [...document.querySelectorAll('.dw__day')].filter(shown).map((d) => {
-    const all = (s) => [...d.querySelectorAll(s)].filter(shown).map(say), r = d.getBoundingClientRect(), pct = getComputedStyle([...d.querySelectorAll('.dw__pct')].find(shown));
-    return { day: +d.dataset.day, name: all('.dw__name').join(), tag: all('.dw__today, .dw__saletag').join(), pct: all('.dw__pct').join(), brands: all('.dw__brands li'), store: all('.dw__store').join(),
-      ground: getComputedStyle(d).backgroundColor, number: pct.color, size: parseFloat(pct.fontSize), current: d.getAttribute('aria-current'),
-      remind: [...d.querySelectorAll('button')].filter(shown).map((b) => ({ open: b.dataset.open, day: +b.dataset.remindDay, name: say(b), h: Math.round(b.getBoundingClientRect().height) })), box: { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height } };
-  });
-  return { dom: list.map((d) => d.day), list: list.sort((a, b) => a.box.t - b.box.t || a.box.l - b.box.l) };
-})()`;
-// what sticks out of its day (the tag on top of a column may), is cut off, or breaks inside a word. The box of a word in a
-// line is the font's, far higher than the line it stands in: only its sides count
-const LOOSE = `(() => {
-  const out = [];
-  for (const d of [...document.querySelectorAll('.dw__day')].filter((e) => e.getClientRects().length)) {
-    const r = d.getBoundingClientRect();
-    for (const e of d.querySelectorAll('*')) {
-      const b = e.getBoundingClientRect(), inline = getComputedStyle(e).display === 'inline', what = d.dataset.day + ' ' + (e.className || e.tagName);
-      if (!b.width || !b.height || e.closest('.sr-only')) continue;
-      if (b.left < r.left - 1.5 || b.right > r.right + 1.5 || !inline && (b.top < r.top - (e.closest('.dw__tag') ? 60 : 0.5) || b.bottom > r.bottom + 0.5)) out.push(what + ' sticks out');
-      if (!inline && e.clientWidth && e.scrollWidth > e.clientWidth + 1) out.push(what + ' is wider than its place');
+// ---------- what the build does not take: each mistake tried in a copy of the data ----------
+async function refused(t) {
+  const brand = (x) => menu.brands.find((b) => (b.slug || b.id) === x.brand).name, names = (d) => menu.products.filter((x) => d.brands.includes(brand(x)));
+  const mine = weekly.days.find((d) => new Set(names(d).map((x) => x.id)).size > 2), at = weekly.days.indexOf(mine), [one, two, three] = names(mine).map((x) => x.id), stranger = menu.products.find((x) => !mine.brands.includes(brand(x)));
+  const site = scratch(t), got = [], want = [], day = (change) => (w) => change(w.days[at], w);
+  try {
+    for (const [what, change, says] of [
+      ['as it is', () => {}, ''],
+      ['a product that is not on the menu', day((d) => { d.products = ['no-such-product']; }), 'no product "no-such-product"'],
+      ["a product of a brand that is not in the day's deal", day((d) => { d.products = [stranger.id]; }), `"${stranger.id}" is from ${brand(stranger)}`],
+      ['three products on a day', day((d) => { d.products = [one, two, three]; }), mine.day],
+      ['the same product twice', day((d) => { d.products = [one, one]; }), mine.day],
+      ['three products for the sale', (w) => { w.storewide.products = [one, two, three]; }, 'storewide'],
+      ['0%', day((d) => { d.percent = 0; }), mine.day], ['100%', day((d) => { d.percent = 100; }), mine.day], ['no percentage', day((d) => { delete d.percent; }), mine.day], ['a sale of 0%', (w) => { w.storewide.percent = 0; }, 'storewide'],
+      ['a day without brands', day((d) => { d.brands = []; d.products = []; }), mine.day],
+      ['a weekday missing', (w) => { w.days.splice(at, 1); }, 'weekday'], ['a weekday twice', day((d, w) => { w.days[(at + 1) % 7].weekday = d.weekday; }), 'weekday'],
+      ['a day without products', day((d) => { d.products = []; }), ''], ['a week without any', (w) => { for (const d of w.days) delete d.products; delete w.storewide.products; }, ''],
+    ]) {
+      site.edit('weekly-deals.json', change);
+      const said = site.build();
+      got.push([what, says ? said.includes('weekly-deals.json') && said.includes(says) || said || 'it builds' : said]); want.push([what, says ? true : '']);
     }
-    const walk = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (!n.data.trim() || !n.parentElement.getClientRects().length || n.parentElement.closest('.sr-only')) continue;
-      for (const m of n.data.matchAll(/\\S+/g)) { const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length); if (new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size > 1 && !/-/.test(m[0])) out.push(d.dataset.day + ' breaks "' + m[0] + '"'); }
-    }
-  }
-  return [...new Set(out)];
-})()`;
-// buttons and links of the week that do not answer a press in the middle of their top or bottom edge: something lies over
-// them, if only the empty part of the box around a big number
-const COVERED = `(() => [...document.querySelectorAll('.dw button, .dw a')].filter((e) => e.getClientRects().length).flatMap((e) => {
-  e.scrollIntoView({ block: 'center', behavior: 'instant' });
-  const r = e.getBoundingClientRect(), x = r.left + r.width / 2;
-  return [['top', r.top + 1], ['bottom', r.bottom - 1]].filter(([, y]) => !e.contains(document.elementFromPoint(x, y))).map(([side, y]) => { const o = document.elementFromPoint(x, y); return side + ' of "' + e.textContent.trim() + '" lies under ' + (o ? o.className || o.parentElement.className || o.tagName : 'nothing'); });
-}))()`;
-const fromToday = (n) => MONDAY_FIRST.map((_, i) => (n + i) % 7);
-const facts = (list) => list.map(({ day, name, pct, brands, store }) => ({ day, name, pct, brands, store }));
-const want = (order, sales = []) => order.map((n) => (sales.includes(n) ? { day: n, name: dayOf(n).day, pct: `${sale.percent}% OFF`, brands: [], store: STORE } : { day: n, name: dayOf(n).day, pct: `${dayOf(n).percent}% OFF`, brands: dayOf(n).brands, store: '' }));
-// the home page can show the week only while it is the setting or the control is there
-const HOME = setting.switcher || view === 'week' ? [1440, 1024, 768, 375].map((w) => ['/', w]) : [];
+  } finally { site.end(); }
+  t.check('the build stops at a mistake in the week and says where it is; a day may have no products', got, want);
+}
 
+// ---------- the order and the dates ----------
+// [weekday, date, today?, sale?] of the seven cards, in the order of the page, which is the order on the screen
+const ORDER = `dw.cards().map((c) => [+c.dataset.day, dw.say(c.querySelector('[data-date]')), (c.parentElement === dw.lead()) + '', c.matches('.is-today') + '', c.matches('.is-sale') + '', c.getAttribute('aria-current')])`;
+const inOrder = (s) => days(s, 7).map((x, i) => [dow(x), short(x), !i + '', !i + '', isSale(x) + '', i ? null : 'date']);
+async function order(t) {
+  const page = await t.visit('/deals/'), got = [], want = [];
+  const dates = [[SOON, 'a sale ahead'], [SALE, 'a sale day'], [plus(SALE, 1), 'the day after'], ...(FAR ? [[FAR, 'no sale ahead']] : []), ['2026-12-28', 'into the new year'], ['2026-12-31', "New Year's Eve"], ['2027-02-25', 'the end of February'], ['2028-02-26', 'a leap year'], ['2027-03-12', 'the clocks change'], ['2026-11-30', 'the last of the month']];
+  for (const [s, what] of dates) { await again(page, `${t.base}/deals/?today=${s}`, { settle: 60 }); got.push([what, await page.eval(ORDER)]); want.push([what, inOrder(s)]); }
+  t.check(`today first, then the next six days, each with its own date: ${dates.map(([, what]) => what).join(', ')}`, got, want);
+  // a visitor far from Los Angeles, with a browser in another language: the store's day, in the store's words
+  const zones = [['Pacific/Kiritimati', 'de-DE'], ['Pacific/Pago_Pago', 'en-GB'], ['Asia/Manila', 'ar-EG']], la = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
+  for (const [timezoneId, locale] of zones) {
+    await page.send('Emulation.setTimezoneOverride', { timezoneId }); await page.send('Emulation.setLocaleOverride', { locale });
+    const said = [];
+    for (const s of ['2026-12-31', '2028-02-26']) { await again(page, `${t.base}/deals/?today=${s}`, { settle: 60 }); said.push(await page.eval(ORDER)); }
+    await again(page, t.base + '/deals/', { settle: 60 });
+    const now = la();
+    t.check(`the same in ${timezoneId} with a browser in ${locale}, and without a date in the address it is today in Los Angeles`, [...said, await page.eval(ORDER)], [inOrder('2026-12-31'), inOrder('2028-02-26'), inOrder(now)]);
+  }
+  await page.send('Emulation.setTimezoneOverride', { timezoneId: '' }); await page.send('Emulation.setLocaleOverride', {});
+  await page.close();
+}
+
+// ---------- the whole week: words, colours, pictures, links, the reminder ----------
 async function week(t) {
-  const today = dow(SOON), sales = salesFrom(SOON), remind = t.on('leadMagnets');
-  for (const [p, width] of [...HOME, ['/deals/', 1440], ['/deals/', 375]]) {
-    const at = ` (${p} at ${width})`, columns = width >= 1024, home = p === '/', sel = home ? '#deals' : '#this-week';
-    const page = await t.visit(`${p}?today=${SOON}${home && setting.switcher ? '&deals=week' : ''}`, { width });
-    const { dom, list } = await page.eval(WEEK), order = columns ? MONDAY_FIRST : fromToday(today);
-    t.check((columns ? 'Monday to Sunday' : 'seven rows that start with today') + ': every day with its percentage and all of its brands' + at, facts(list), want(order, sales));
-    t.check('the keyboard and a screen reader meet the days in that order' + at, dom, order);
-    t.check('today and the sale day carry their tags, no other day' + at, list.filter((d) => d.tag).map((d) => `${d.day} ${d.tag}`).sort(), [`${today} Today`, ...sales.map((n) => `${n} ${sale.title}`)].sort());
-    t.check('today is black, the sale day red, the others white' + at, list.map((d) => d.ground), order.map((n) => (sales.includes(n) ? RED : n === today ? BLACK : WHITE)));
-    t.check('the percentages are red, and white on the black and on the red day' + at, list.map((d) => d.number), order.map((n) => (n === today || sales.includes(n) ? WHITE : RED)));
-    t.check('today is marked for a screen reader too' + at, list.filter((d) => d.current).map((d) => [d.day, d.current]), [[today, 'date']]);
-    if (remind) t.ok('every day has its own reminder button, 40px high or more, 44px on touch screens' + at, list.every((d) => d.remind.length === 1 && d.remind[0].open === 'm-remind' && d.remind[0].day === d.day && d.remind[0].name.includes(dayOf(d.day).day) && d.remind[0].h >= (columns ? 40 : 44)), JSON.stringify(list.map((d) => d.remind)));
-    else t.ok('no reminder button while the reminder is off' + at, list.every((d) => !d.remind.length));
-    const b = list.map((d) => d.box), near = (xs) => Math.max(...xs) - Math.min(...xs) <= 1, where = JSON.stringify(b.map((x) => [x.l, x.t, x.w, x.h].map(Math.round)));
-    if (columns) t.ok('seven columns of one size in one row, 8px apart or more' + at, near(b.map((x) => x.w)) && near(b.map((x) => x.h)) && near(b.map((x) => x.t)) && b.every((x, i) => !i || x.l - b[i - 1].r >= 8), where);
-    else {
-      t.ok('seven rows, each as wide as the content, 8px apart or more' + at, near(b.map((x) => x.w)) && near(b.map((x) => x.l)) && b.every((x, i) => !i || x.t - b[i - 1].b >= 8), where);
-      t.ok("today's number is the biggest" + at, list.slice(1).every((d) => list[0].size > d.size * 1.3), JSON.stringify(list.map((d) => d.size)));
+  const remind = t.on('leadMagnets'), events = t.on('events');
+  for (const [p, width, s] of PAGES.flatMap((u) => [[u, 1440, SOON], [u, 375, SOON], [u, 1440, SALE], [u, 375, SALE], ...(FAR && u === '/deals/' ? [[u, 1440, FAR]] : [])])) {
+    const here = ` (${p} at ${width} on ${s})`, page = await open(t, p, s, { width }), sel = p === '/' ? '#deals' : '#this-week';
+    t.check('every day with its deal, its products and its buttons; today black, a sale day red, the others white' + here, await page.eval('dw.list()'), weekOf(s, remind));
+    t.check('above and below it: the heading, the next store-wide sale with its date, and the links' + here, await page.eval(`(() => { const w = dw.week(), all = (q) => [...w.querySelectorAll(q)].filter(dw.seen); return [all('h2').map(dw.say), document.querySelectorAll('h1').length, w.querySelector('.dw__next > span').innerText.replace(/\\s+/g, ' ').trim(), all('.dw__top a, .dw__next a').map((a) => [dw.say(a), a.getAttribute('href')])]; })()`),
+      [["This week's deals"], 1, below(s), [...(p === '/' ? [['All deals', '/deals/']] : []), ...(events ? [['See the dates', '/events/']] : [])]]);
+    t.check('one note about the sample' + here, await page.eval(`[...document.querySelectorAll('${sel} .s-note')].filter(dw.seen).map(dw.say)`), weekly.note ? [weekly.note] : []);
+    t.check('the pictures are only for the eye' + here, await page.eval("dw.pictures().filter(({ i }) => i.alt !== '' || !i.closest('[aria-hidden=\"true\"]')).length"), 0);
+    if (s === SOON && remind) { // pressed with a mouse or a finger, one after the other, wherever the row stands
+      const got = [], want = [];
+      for (const x of days(s, 7)) {
+        await page.click(`${sel} [data-remind-day="${dow(x)}"]`);
+        got.push(await page.eval("(() => { const d = document.getElementById('m-remind'), s = [...d.querySelectorAll('.su-day')].filter(dw.seen); return [d.open, s.length, ...(s.length ? ['[data-remind-day-name]', '[data-remind-percent]', '[data-remind-brands], [data-remind-all]'].map((q) => dw.say(s[0].querySelector(q))) : [])]; })()"));
+        want.push(isSale(x) ? [true, 1, inWords(x), `${sale.percent}% OFF`, STORE] : [true, 1, dayOf(dow(x)).day, `${dayOf(dow(x)).percent}% OFF`, dayOf(dow(x)).brands.join(' ')]);
+        await page.key('Escape'); await t.sleep(250);
+      }
+      t.check('"Remind me" opens the reminder for its own day' + here, got, want);
     }
-    t.check('nothing sticks out of its day or breaks inside a word' + at, await page.eval(LOOSE), []);
-    t.check('below it: the next store-wide sale with its date' + at, await page.eval(`document.querySelector('${sel} .dw__next').innerText.replace(/\\s+/g, ' ').trim()`), `${sale.title}: ${sale.line}, ${nextSale(SOON)}`);
-    t.check('and its links' + at, await page.eval(`[...document.querySelectorAll('${sel} .dw__go a')].map((a) => [a.textContent.trim(), a.getAttribute('href')])`), [["Shop today's deals", '/shop/'], ...(home ? [['All deals', '/deals/']] : [])]);
-    t.check('one heading for the view, one for the page' + at, await page.eval(`[[...document.querySelectorAll('${sel} h2')].filter((h) => h.getClientRects().length).map((h) => h.textContent), document.querySelectorAll('h1').length]`), [["This week's deals"], 1]);
-    if (width < 480) t.ok('its buttons are as wide as the content, one under the other' + at, await page.eval(`(() => { const w = document.querySelector('${sel} .dw__days').getBoundingClientRect(), a = [...document.querySelectorAll('${sel} .dw__go a')].map((x) => x.getBoundingClientRect()); return a.every((r, i) => Math.abs(r.width - w.width) <= 1 && r.height >= 44 && (!i || r.top - a[i - 1].bottom >= 8)); })()`));
-    for (const i of [0, 2]) {
-      await page.eval(grow(i)); await t.sleep(150);
-      t.check(`every button answers a press up to its edges${at}, ${SIZES[i]}`, await page.eval(COVERED), []);
-    }
-    await page.eval(`${grow(0)}; scrollTo({ top: 0, behavior: 'instant' })`); await t.sleep(150);
-    if (home && width === 1440) t.ok('the whole week and the top of the hero are on the first screen' + at, await page.eval("document.querySelector('.h-hero').getBoundingClientRect().top < innerHeight - 40"), await page.eval("document.querySelector('.h-hero').getBoundingClientRect().top"));
     await page.close();
   }
-  for (const [s, what] of [[SALE, 'on the sale day itself'], ...(FAR ? [[FAR, 'with no sale in the next seven days']] : []), ...(EVE ? [[EVE, 'with the next sale in the new year']] : [])]) {
-    const page = await t.visit(`/deals/?today=${s}`), { list } = await page.eval(WEEK), n = dow(days(s, 400).find(isSale)), d = list.find((x) => x.day === n), now = salesFrom(s).includes(n);
-    t.check(`${what}: that weekday's tag and colour, and the date below`, [d.tag, d.ground, await page.eval("document.querySelector('#this-week [data-next-sale]').textContent")], [isSale(s) ? 'Today' : now ? sale.title : '', now ? RED : WHITE, isSale(s) ? 'today' : nextSale(s)]);
+  // the keyboard goes through it in the order of the days, and the card it is in comes whole into view
+  for (const width of [1440, 768, 430, 375]) {
+    const page = await open(t, '/deals/', SOON, { width, height: 900 });
+    await page.eval("(() => { const f = [...document.querySelectorAll('a[href], button')].filter((e) => dw.seen(e) && e.tabIndex >= 0 && !e.closest('dialog')); f[f.indexOf(dw.week().querySelector('a, button')) - 1].focus(); })()");
+    const steps = 1 + (remind ? 7 : 0) + (events ? 1 : 0), got = [];
+    for (let i = 0; i < steps; i++) { await page.key('Tab'); await t.sleep(150); got.push(await page.eval("(() => { const e = document.activeElement, c = e.closest('.dw__day') || e, b = dw.box(c), ring = getComputedStyle(e); return [dw.say(e), b.l >= -0.5 && b.r <= innerWidth + 0.5, ring.outlineStyle !== 'none' && parseFloat(ring.outlineWidth) >= 2]; })()")); }
+    t.check(`the Tab key goes from day to day, each card whole on the screen, with a ring (at ${width})`, got, [...days(SOON, 7).flatMap((x, i) => card(x, !i, remind).says), ...(events ? ['See the dates'] : [])].map((x) => [x, true, true]));
     await page.close();
   }
-  // a window made narrow, and wide again
-  const page = await t.visit(`/deals/?today=${SOON}`), look = [];
-  for (const width of [800, 1300]) {
-    await page.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
-    await t.sleep(300);
-    const w = await page.eval(WEEK);
-    look.push(w.dom, w.list.map((d) => d.day));
-  }
-  t.check('a window made narrow starts with today, made wide again with Monday, on the screen and in the page', look, [fromToday(today), fromToday(today), MONDAY_FIRST, MONDAY_FIRST]);
-  await again(page, t.base + '/deals/', { none: true });
-  const plain = await page.eval(WEEK);
-  t.check('without scripts: Monday to Sunday, no day marked, no button that needs one', [facts(plain.list), plain.list.flatMap((d) => [d.tag, ...d.remind.map((r) => r.name)]).filter(Boolean)], [want(MONDAY_FIRST), []]);
-  t.check('and the sale days in words', await page.eval("document.querySelector('#this-week .dw__next').innerText.replace(/\\s+/g, ' ').trim()"), `${sale.title}: ${sale.line}, ${lower(sale.when)}`);
-  await again(page, `${t.base}/deals/?today=${SOON}`, { block: ['*/dates.js', '*/deals.js'] });
-  await t.sleep(2500);
-  t.ok('if the script file never comes, the words of the rule show after a moment', (await page.eval("document.querySelector('#this-week .dw__next').innerText.replace(/\\s+/g, ' ').trim()")).endsWith(lower(sale.when)));
+  // a finger swipes the row, and only the row
+  const page = await open(t, '/deals/', SOON, { width: 375 });
+  const [x, y] = await page.eval("(() => { dw.rest().scrollIntoView({ block: 'center', behavior: 'instant' }); const r = dw.box(dw.rest()); return [r.l + r.w * 0.7, (r.t + r.b) / 2]; })()");
+  await page.send('Input.synthesizeScrollGesture', { x, y, xDistance: -230, yDistance: 0, gestureSourceType: 'touch', speed: 900 }); await t.sleep(700);
+  t.check('a finger swipes the row to the next card, which then starts at the left edge, and the page stays', await page.eval("[dw.rest().scrollLeft > 100, dw.cards().slice(1).some((c) => Math.abs(dw.box(c).l - dw.box(dw.lead()).l) <= 1.5), scrollX]"), [true, true, 0]);
   await page.close();
   for (const width of [1440, 375]) {
     const linked = await t.visit(`/deals/?today=${SOON}#this-week`, { width, settle: 1200 }), edges = "[document.querySelector('#this-week').getBoundingClientRect().top, document.querySelector('.site-header').getBoundingClientRect().bottom]";
@@ -267,21 +361,181 @@ async function week(t) {
   }
 }
 
+// ---------- every width, larger text, long names ----------
+async function fits(t) {
+  for (const width of [320, 375, 430, 768, 1024, 1320, 1440, 1920]) {
+    const found = [];
+    for (const [p, s] of PAGES.flatMap((u) => [[u, SOON], [u, SALE]])) {
+      const page = await open(t, p, s, { width, settle: 300 }), where = `${p} on ${s}`;
+      for (const long of [false, true]) {
+        if (long) await page.eval('dw.stretch()');
+        for (const i of [0, 2]) {
+          await page.eval(grow(i)); await t.sleep(120);
+          // all six fit from 1024px up; with larger text they keep their room, and at 1024 the row is swiped then
+          const fit = width >= 1024 && !(i && width < 1200), as = `${where}, ${long ? 'seven long names, ' : ''}${SIZES[i]}: `;
+          found.push(...[...(await page.eval('dw.load()')), ...(await page.eval(`dw.shape(${fit})`)), ...(await page.eval(`dw.loose(${long})`)), ...(long ? [] : await page.eval('dw.covered()'))].map((x) => as + x));
+          if (long) { const n = await page.eval("[dw.cards()[0], dw.cards().find((c) => c.parentElement === dw.rest() && !c.matches('.is-sale'))].map((c) => [...c.querySelectorAll('.dw__brands li')].filter(dw.seen).length)"); if (n[1] !== 7 || (n[0] !== 7 && !isSale(s))) found.push(as + 'not all seven names show: ' + n); }
+          await page.eval("scrollTo({ top: 0, behavior: 'instant' })");
+        }
+      }
+      await page.close();
+    }
+    t.ok(`at ${width}: today as wide as the page, six equal cards in one row, every picture whole, nothing cut, torn or on top of something else, also with the largest text and long names`, !found.length, found.slice(0, 14).join('\n       ') + (found.length > 14 ? `\n       and ${found.length - 14} more` : ''));
+  }
+}
+
+// ---------- between those widths, the date in narrow cards, the second line of a name, a day without products ----------
+async function between(t) {
+  const page = await open(t, '/deals/', SOON, { settle: 300 }), found = [], bare = [], where = [], to = async (width) => { await page.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 800 }); await t.sleep(120); };
+  for (const width of [344, 360, 390, 412, 440, 479, 480, 540, 599, 600, 640, 699, 700, 820, 899, 900, 960, 1023, 1100, 1179, 1180, 1199, 1200, 1280, 1600, 2560]) {
+    await to(width);
+    found.push(...[...(await page.eval('dw.load()')), ...(await page.eval(`dw.shape(${width >= 1024})`)), ...(await page.eval('dw.loose()'))].map((x) => `${width}: ${x}`));
+  }
+  t.ok('from 344 to 2560 the same, and below 1024 a part of the next card shows that the row goes on', !found.length, found.slice(0, 14).join('\n       '));
+  for (const width of [1023, 1024, 1179, 1180]) { await to(width); where.push(await page.eval("[...new Set(dw.cards().slice(1).map((c) => { const w = dw.text(c), name = w.find((x) => x.e.matches('.dw__name')), date = w.find((x) => x.e.matches('[data-date]')); return date.t > name.b ? 'under' : 'beside'; }))].join()")); }
+  t.check('the date stands beside the day, and under it in the narrow cards from 1024 to 1179', where, ['beside', 'under', 'under', 'beside']);
+  await to(1024); await page.eval('dw.stretch()');
+  t.ok('the second line of a long name is set in, so it is seen to be one name', await page.eval("(() => { const w = dw.text(dw.rest()).filter((x) => /^(Golden|Cultivators)$/.test(x.w)); return w[1].top > w[0].top && w[1].l - w[0].l >= 6; })()"));
+  await page.close();
+  for (const s of [SOON, SALE]) {
+    const q = await open(t, '/deals/', s, { settle: 300 });
+    await q.eval('dw.bare()');
+    for (const width of [375, 768, 1024, 1440]) { await q.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 800 }); await t.sleep(150); bare.push(...[...(await q.eval('dw.load()')), ...(await q.eval(`dw.shape(${width >= 1024})`)), ...(await q.eval('dw.loose()'))].map((x) => `${width} on ${s}: ${x}`)); }
+    await q.close();
+  }
+  t.check('a day without products keeps its shape', bare, []);
+}
+
+// ---------- without the reminder, and with the sale under another name ----------
+async function noReminder(t) {
+  const site = await another(t, (edit) => { edit('features.json', (f) => { f.leadMagnets.on = false; }); edit('weekly-deals.json', (w) => { w.storewide.title = 'Member sale'; }); });
+  try {
+    for (const width of [1440, 375]) {
+      const page = await t.visit('/404.html', { width, settle: 0 }), at = ` (at ${width})`;
+      await page.pg.goto(`${site.base}/deals/?today=${SOON}`); await page.eval(TOOLS);
+      t.check('without the reminder: the row can be reached with the keyboard and has a name, and the small cards have no empty foot' + at, await page.eval("[dw.rest().tabIndex, dw.rest().getAttribute('aria-label'), dw.cards().slice(1).every((c) => { const f = c.querySelector('.dw__go'); return dw.box(f).h < 1 && parseFloat(getComputedStyle(f).borderTopWidth) === 0; })]"), [0, 'The next six days', true]);
+      t.check('and nothing else changes' + at, [...(await page.eval('dw.load()')), ...(await page.eval(`dw.shape(${width >= 1024})`)), ...(await page.eval('dw.loose()'))], []);
+      await page.eval("dw.lead().querySelector('.dw__shop').focus()"); await page.key('Tab');
+      const ring = await page.eval("[document.activeElement === dw.rest(), getComputedStyle(dw.rest()).outlineStyle !== 'none']");
+      for (let i = 0; i < 4; i++) await page.key('ArrowRight'); await t.sleep(400);
+      t.check('the arrow keys swipe it' + at, [...ring, await page.eval('dw.rest().scrollLeft > 0')], [true, true, width < 1024]);
+      const said = [];
+      for (const s of [SOON, SALE]) { await page.pg.goto(`${site.base}/deals/?today=${s}`, { settle: 200 }); said.push(await page.eval("document.querySelector('[data-sale-k]').textContent")); }
+      t.check('a store-wide sale with another name keeps it' + at, said, ['Member sale:', 'Next member sale:']);
+      await page.close();
+    }
+  } finally { site.end(); }
+}
+
+// ---------- contrast, in black and white and in the dark look ----------
+// the words are taken off the page, and what is left is photographed: a word is held against the pixels that were behind it
+async function faint(page) {
+  const list = await page.eval("dw.text(dw.week().parentElement).filter((w) => w.l >= 0 && w.r <= innerWidth).map((w) => ({ w: w.w, big: w.px >= 24 || (w.px >= 18.66 && w.bold), colour: w.colour, l: w.l, t: w.t + scrollY, r: w.r, b: w.b + scrollY }))");
+  const clip = await page.eval("(() => { const r = dw.week().parentElement.getBoundingClientRect(); return { x: 0, y: Math.floor(r.top + scrollY), width: innerWidth, height: Math.ceil(r.height), scale: 1 }; })()");
+  await page.eval("document.head.insertAdjacentHTML('beforeend', '<style id=\"dw-bare\">[data-week], [data-week] *, .s-note { color: transparent !important; transition: none !important; } .a11y-btn, .cookie-bar { display: none !important; }</style>')");
+  const { data: png } = await page.send('Page.captureScreenshot', { format: 'png', clip, captureBeyondViewport: true });
+  await page.eval("document.getElementById('dw-bare').remove()");
+  return page.eval(`(async () => {
+    const i = new Image(); i.src = 'data:image/png;base64,${png}'; await i.decode();
+    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0);
+    const lum = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }, out = [];
+    for (const w of ${JSON.stringify(list)}) {
+      const [r, gg, b] = w.colour.match(/[\\d.]+/g).map(Number), x = Math.floor(w.l), y = Math.floor(w.t - ${clip.y}), W = Math.max(1, Math.ceil(w.r) - x), H = Math.max(1, Math.ceil(w.b - ${clip.y}) - y), d = g.getImageData(x, y, W, H).data, mine = lum(r, gg, b), all = [];
+      for (let k = 0; k < d.length; k += 4) { const o = lum(d[k], d[k + 1], d[k + 2]); all.push((Math.max(mine, o) + 0.05) / (Math.min(mine, o) + 0.05)); }
+      const least = all.sort((p, q) => p - q)[Math.floor(all.length * 0.02)]; // the edge of a neighbour is not the ground
+      if (least < (w.big ? 3 : 4.5)) out.push('"' + w.w + '" ' + least.toFixed(2) + ':1');
+    }
+    return { words: ${list.length}, bad: out };
+  })()`);
+}
+// the ring of the keyboard, and the edge of a button that has one, against the ground they lie on
+const RINGS = `(() => {
+  const rgb = (c) => c.match(/[\\d.]+/g).map(Number), lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const ground = (e) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length < 4 || c[3] === 1) return c; } return [255, 255, 255]; };
+  return [...dw.week().querySelectorAll('a, button')].filter(dw.seen).flatMap((e) => {
+    e.focus({ preventScroll: true });
+    const s = getComputedStyle(e), out = [], inside = parseFloat(s.outlineOffset) < 0, say = dw.say(e), r = ratio(rgb(s.outlineColor), ground(inside ? e : e.parentElement));
+    if (s.outlineStyle === 'none' || parseFloat(s.outlineWidth) < 2) out.push('"' + say + '" has no ring'); else if (r < 3) out.push('the ring of "' + say + '" ' + r.toFixed(2) + ':1');
+    if (parseFloat(s.borderTopWidth) && s.borderTopStyle !== 'none' && e.matches('.dw__remind, .btn')) { const k = Math.max(ratio(rgb(s.borderTopColor), ground(e.parentElement)), ratio(ground(e), ground(e.parentElement))); if (k < 3) out.push('the edge of "' + say + '" ' + k.toFixed(2) + ':1'); }
+    return out;
+  });
+})()`;
+async function looks(t) {
+  const dark = await another(t, (json) => json('site.json', (s) => { s.theme = 'dark'; }));
+  try {
+    const views = [[PAGES[0], 1440, SOON], ['/deals/', 1440, SALE], ['/deals/', 375, SOON], [PAGES[0], 375, SALE]], more = t.on('access') ? [[PAGES[0], 1440, SOON, true], ['/deals/', 1440, SALE, true]] : [];
+    for (const [look, base] of [['black and white', t.base], ['the dark look', dark.base]]) for (const [p, width, s, high] of [...views, ...more]) {
+      const page = await t.visit('/404.html', { width, settle: 0, local: high ? { 'highgrade-blaze-v4-accessibility': '{"contrast":true}' } : {} }), here = `${look}${high ? ' with higher contrast' : ''}, ${p} at ${width} on ${s}`;
+      await page.pg.goto(base + at(p, s)); await page.eval(TOOLS); await page.eval('dw.load()');
+      if (base === dark.base) t.ok(`${here}: it is the dark look`, await page.eval("!document.querySelector('main .band--paper') && !document.querySelector('link[href*=\"paper.css\"]')"));
+      const { words: n, bad } = await faint(page);
+      t.ok(`${here}: every word has a contrast of 4.5:1, or 3:1 when large`, n > 40 && !bad.length, `${n} words: ${bad.join(', ')}`);
+      if (width === 1440) {
+        await page.key('Tab'); // the ring is for the keyboard
+        t.check(`${here}: the keyboard's ring and the edge of a button stand out at 3:1`, await page.eval(RINGS), []);
+      }
+      if (base === t.base && s === SOON && width === 1440 && !high) { // control: a word that is too faint is found
+        await page.eval("dw.cards().find((c) => c.parentElement === dw.rest() && !c.matches('.is-sale')).querySelector('.dw__brands li').style.color = '#8f8f8f'");
+        t.ok('control: one grey name is reported', (await faint(page)).bad.length > 0);
+      }
+      await page.close();
+    }
+  } finally { dark.end(); }
+}
+
+// ---------- without scripts, and on paper ----------
+async function without(t) {
+  const plain = MONDAY_FIRST.map((n) => { const d = dayOf(n); return { ...card(SOON, false, false), day: n, name: d.day, date: '', heard: `${d.percent}% off`, number: `${d.percent} % OFF`, brands: d.brands, store: [], pictures: (d.products || []).slice(0, 1), ground: WHITE, colour: RED }; });
+  for (const p of PAGES) for (const width of [1440, 768, 375]) {
+    const page = await t.visit('/404.html', { width, settle: 0 }), here = ` (${p} at ${width})`, wide = width === 1440;
+    await again(page, t.base + at(p, SOON), { none: true });
+    t.check('without scripts: seven cards alike, Monday to Sunday, no date, no day marked, no button that needs one' + here, await page.eval('dw.list()'), plain);
+    t.check(`all of one size in one row${wide ? ', from the left edge to the right one' : ''}, and no empty card before them` + here, await page.eval(`(() => { const b = dw.cards().map(dw.box), w = dw.box(dw.week()), same = (k) => Math.max(...b.map((x) => x[k])) - Math.min(...b.map((x) => x[k])) <= 0.6; return [same('w'), same('h'), same('t'), dw.seen(dw.lead()), document.documentElement.scrollWidth <= innerWidth, Math.abs(b[0].l - w.l) <= 1, !${wide} || Math.abs(b[6].r - w.r) <= 1]; })()`), [true, true, true, false, true, true, true]);
+    t.check('nothing cut, torn or on top of something else' + here, await page.eval('dw.loose()'), []);
+    t.check('and the sale days in words' + here, await page.eval("dw.week().querySelector('.dw__next > span').innerText.replace(/\\s+/g, ' ').trim()"), `${sale.title}: ${sale.line}, ${lower(sale.when)}`);
+    await page.close();
+  }
+  let page = await t.visit('/404.html', { settle: 0 });
+  await again(page, `${t.base}/deals/?today=${SOON}`, { block: ['*/dates.js', '*/deals.js'], settle: 2500 });
+  t.ok('if the script file never comes, the words of the rule show after a moment', (await page.eval("dw.week().querySelector('.dw__next > span').innerText.replace(/\\s+/g, ' ').trim()")).endsWith(lower(sale.when)));
+  await page.close();
+  if (!t.read('index.html').includes('/assets/css/paper.css')) return; // the dark look prints as version 2 does
+  // a sheet of letter paper is 720px wide between its margins. A printer leaves every ground away that is not asked for, so
+  // a word counts against the ground that is printed
+  for (const [p, s] of PAGES.flatMap((u) => [[u, SOON], [u, SALE]])) {
+    page = await open(t, p, s, { width: 720, height: 960 }); const here = ` (${p} on ${s})`;
+    await page.send('Emulation.setEmulatedMedia', { media: 'print' }); await page.send('Emulation.setDeviceMetricsOverride', { width: 720, height: 960, deviceScaleFactor: 1, mobile: false }); await t.sleep(250);
+    await page.eval('dw.load()');
+    t.check('on paper: the same seven days' + here, (await page.eval('dw.list()')).map(({ day, date, heard, brands, store }) => [day, date, heard, brands, store]), weekOf(s).map(({ day, date, heard, brands, store }) => [day, date, heard, brands, store]));
+    t.check('every card whole on the sheet, in full rows, none cut by the end of it, every word readable' + here, await page.eval(`(() => {
+      const out = [], L = dw.box(dw.lead()), b = [...dw.rest().children].map((c) => [c, dw.box(c)]), rows = new Map();
+      for (const [c, x] of b) { rows.set(Math.round(x.t), [...(rows.get(Math.round(x.t)) || []), x]); if (x.l < -0.5 || x.r > innerWidth + 0.5) out.push(dw.say(c.querySelector('.dw__name')) + ' is off the sheet'); }
+      for (const r of rows.values()) if (Math.abs(r[0].l - L.l) > 1 || Math.abs(r[r.length - 1].r - L.r) > 1) out.push('a row is not full');
+      for (const c of dw.cards()) if (getComputedStyle(c).breakInside !== 'avoid') out.push('a card can be cut in two');
+      const rgb = (c) => c.match(/[\\d.]+/g).map(Number), lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const ground = (e) => { for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x), c = rgb(s.backgroundColor); if ((c.length < 4 || c[3] === 1) && s.printColorAdjust === 'exact') return c; } return [255, 255, 255]; };
+      for (const w of dw.text(dw.week())) { const a = lum(rgb(w.colour)), g = lum(ground(w.e)), k = (Math.max(a, g) + 0.05) / (Math.min(a, g) + 0.05); if (k < (w.px >= 24 ? 3 : 4.5)) out.push('"' + w.w + '" ' + k.toFixed(2) + ':1 on paper'); }
+      return [...new Set([...out, ...dw.loose().filter((x) => !/px high|has 1\\d\\.\\dpx/.test(x))])];
+    })()`), []);
+    await page.close();
+  }
+}
+const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
+
 // ---------- midnight in Los Angeles, with the page on show and in a tab left behind ----------
 async function newDay(t, deals, bar) {
-  const eve = plus(SALE, -1), after = plus(SALE, 1), [y, m, d] = SALE.split('-').map(Number);
   // what each part says about the day: on the page, and how it should read on the day s
   const strip = bar ? [", strip: document.querySelector('[data-deal-strip] a').innerText.replace(/\\s+/g, ' ').trim()", (s) => ({ strip: longLine(s) + (isSale(s) && weekly.sample ? ' Sample' : '') })] : ['', () => ({})];
-  const whole = [", current: +document.querySelector('.dw__day[aria-current]').dataset.day, date: document.querySelector('[data-next-sale]').textContent", (s) => ({ current: dow(s), date: isSale(s) ? 'today' : nextSale(s) })];
-  const byDay = [`, shown: [...document.querySelectorAll('.dd [role="tabpanel"]')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => +e.dataset.day), today: [...document.querySelectorAll('.dd [role="tab"]')].filter((e) => /, today/.test(e.getAttribute('aria-label'))).map((e) => +e.dataset.day), date: document.querySelector('[data-dd-when]').textContent, shop: document.querySelector('[data-dd-label]').textContent`,
-    (s) => ({ shown: [dow(s)], today: [dow(s)], date: isSale(s) ? 'today' : nextSale(s), shop: "Shop today's deals" })];
-  const home = setting.switcher ? [['/?deals=week', 'the week on the home page', whole, 'week'], ['/?deals=days', 'the home page, day by day', byDay, 'days']] : [['/', 'the home page', view === 'week' ? whole : byDay, view]];
-  for (const [url, what, [read, say], shownAs] of [...(deals ? [['/deals/', 'the week', [whole[0] + strip[0], (s) => ({ ...whole[1](s), ...strip[1](s) })]], ...home] : []), ...(bar ? [['/faq/', 'the strip', strip]] : [])]) {
-    const page = await t.visit(url), state = `({ html: ${known}${read}, told: window.__told })`;
+  const whole = [`, week: ${ORDER}, next: ['[data-sale-k]', '[data-next-sale]'].map((q) => document.querySelector(q).textContent)`, (s) => ({ week: inOrder(s), next: [titled(s) + ':', after(s)] })];
+  const eve = plus(SALE, -1), KIRIBATI = 'Pacific/Kiritimati', SAMOA = 'Pacific/Pago_Pago';
+  const home = HOME ? [[setting.switcher ? '/?deals=week' : '/', 'the week on the home page', whole, 'week', eve, SAMOA]] : [];
+  for (const [url, what, [read, say], shownAs, from, zone] of [...(deals ? [['/deals/', 'the week', [whole[0] + strip[0], (s) => ({ ...whole[1](s), ...strip[1](s) })], '', eve, ''], ['/deals/', "the week on New Year's Eve, for a visitor who is a day ahead,", whole, '', '2026-12-31', KIRIBATI], ...home] : []), ...(bar ? [['/faq/', 'the strip', strip, '', eve, '']] : [])]) {
+    const page = await t.visit(url), state = `({ html: ${known}${read}, told: window.__told })`, first = plus(from, 1), [y, m, d] = first.split('-').map(Number);
+    if (zone) await page.send('Emulation.setTimezoneOverride', { timezoneId: zone });
     const expect = (s, told) => ({ html: should(s, shownAs ? { dealsView: shownAs } : {}), ...say(s), told });
-    // the clock of this page: 23:50 in Los Angeles on the day before a sale (07:50 UTC in winter). It runs 60 times as fast,
-    // timers as well, the test can put it forward, and the tab is hidden when the test says so. Without motion the day on
-    // show in the day-by-day view changes only with the calendar
+    // the clock of this page: 23:50 in Los Angeles on the day before (07:50 UTC in winter). It runs 60 times as fast, timers
+    // as well, the test can put it forward, and the tab is hidden when the test says so
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const R = Date, fast = 60, start = performance.now(), now = () => window.__at + (performance.now() - start) * fast;
       Object.assign(window, { __at: R.UTC(${y}, ${m - 1}, ${d}, 7, 50), __away: false, __told: 0 });
@@ -293,15 +547,30 @@ async function newDay(t, deals, bar) {
     const tab = (away) => page.eval(`window.__away = ${away}; document.dispatchEvent(new Event('visibilitychange'))`);
 
     await again(page, t.base + url);
-    t.check(`${what} turns with the day while the page is on show: the day before a sale, the sale day, the day after, told once each time`, [await page.eval(state), await later(10), await later(24 * 60)], [expect(eve, 0), expect(SALE, 1), expect(after, 2)]);
+    t.check(`${what} turns with the day while the page is on show: the day before, the new day, the day after, told once each time`, [await page.eval(state), await later(10), await later(24 * 60)], [expect(from, 0), expect(first, 1), expect(plus(first, 1), 2)]);
 
     await again(page, t.base + url);
+    // the keyboard on the button of tomorrow's card stays with that card, which becomes today's; on a button of today's card
+    // it goes on to the same button of the new day
+    const held = deals && t.on('leadMagnets') && url !== '/faq/', hold = (q) => page.eval(`dw.week().querySelector('${q}').focus()`);
+    const holds = () => page.eval("(() => { const e = document.activeElement, c = e.closest('.dw__day'); return [c ? +c.dataset.day : null, e.matches('.dw__shop') ? 'shop' : e.matches('.dw__remind') ? 'remind' : e.tagName]; })()");
+    if (held) await hold(`.dw__rest [data-remind-day="${dow(first)}"]`);
     await tab(true);
     const away = await later(10);
     await tab(false);
     await page.eval("window.dispatchEvent(new Event('pageshow'))");
     await t.sleep(400);
-    t.check(`${what} rests in a hidden tab and has the new day when the visitor comes back, told once`, [away, await page.eval(state)], [expect(eve, 0), expect(SALE, 1)]);
+    t.check(`${what} rests in a hidden tab and has the new day when the visitor comes back, told once`, [away, await page.eval(state)], [expect(from, 0), expect(first, 1)]);
+    if (held) {
+      const stood = [await holds()];
+      for (const q of ['.is-today .dw__remind', '.is-today .dw__shop', '.dw__rest > :last-child .dw__remind']) { await hold(q); await later(24 * 60); stood.push(await holds()); }
+      t.check(`${what}: the keyboard stays with its card, or with today's, while the days move on`, stood, [[dow(first), 'remind'], [dow(plus(first, 1)), 'remind'], [dow(plus(first, 2)), 'shop'], [dow(plus(first, 1)), 'remind']]);
+      // someone who reads along on a phone: the page stays where it is, but for the few pixels a card is taller or shorter
+      await page.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+      await page.eval("document.activeElement.blur(); dw.week().scrollIntoView({ block: 'start', behavior: 'instant' })"); await t.sleep(300);
+      const y = await page.eval('scrollY'); await later(24 * 60);
+      t.ok(`${what}: the page does not jump under a reader`, y > 0 && Math.abs(await page.eval('scrollY') - y) <= 40, `from ${y} to ${await page.eval('scrollY')}`);
+    }
     await page.close();
   }
 }
@@ -394,33 +663,22 @@ async function banner(t) {
   }
 }
 
-// ---------- every width, and larger text ----------
-async function fits(t, deals) {
-  // content that ends past an edge of the screen, whatever clips it
-  const wide = `(() => { const out = []; for (const q of ['#deals', '#this-week', '[data-deal-strip]']) for (const e of document.querySelectorAll(q + ', ' + q + ' *')) { const r = e.getBoundingClientRect(); if (r.width && r.height && !e.closest('.sr-only, [data-deals-days]') && (r.right > innerWidth + 0.5 || r.left < -0.5)) out.push((e.className || e.tagName) + ' ' + Math.round(r.left) + '-' + Math.round(r.right)); } if (document.documentElement.scrollWidth > innerWidth) out.push('the page is ' + document.documentElement.scrollWidth + ' wide'); return out; })()`;
-  // the heading of the week keeps clear of the preview control, which lies over its line
-  const under = "(() => { const c = document.querySelector('[data-deals-switch]'), h = document.querySelector('#deals .dw__h'); if (!c || !h || !h.getClientRects().length || innerWidth < 768) return []; const g = document.createRange(); g.selectNodeContents(h); return Math.max(...[...g.getClientRects()].map((x) => x.right)) > c.getBoundingClientRect().left - 8 ? ['the heading runs into the control'] : []; })()";
-  // no words smaller than 13px, whatever they are sized by
-  const tiny = `(() => { const out = new Set(); for (const q of ['.dv', '.dw', '[data-deal-strip]']) for (const s of document.querySelectorAll(q)) { const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const e = n.parentElement, px = parseFloat(getComputedStyle(e).fontSize); if (n.data.trim() && e.getClientRects().length && !e.closest('.sr-only') && px < 12.99) out.add('"' + n.data.trim() + '" at ' + px.toFixed(1) + 'px'); } } return [...out]; })()`;
-  const cut = "(() => { const s = document.querySelector('[data-deal-strip]'); return !s || s.offsetHeight <= 48 && ![...s.querySelectorAll('*')].some((e) => e.offsetWidth > 2 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible') ? [] : ['the strip is cut or too high']; })()";
+// ---------- the strip at every width, with larger text and long names ----------
+async function stripFits(t, bar) {
+  if (!bar) return;
+  // content that ends past an edge of the screen, words smaller than 13px, a strip that is cut or too high
+  const look = `(() => { const out = [], s = document.querySelector('[data-deal-strip]'); for (const e of [s, ...s.querySelectorAll('*')]) { const r = e.getBoundingClientRect(); if (r.width && r.height && !e.closest('.sr-only') && (r.right > innerWidth + 0.5 || r.left < -0.5)) out.push((e.className || e.tagName) + ' ' + Math.round(r.left) + '-' + Math.round(r.right)); if (e.getClientRects().length && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12.99) out.push('"' + e.textContent.trim() + '" is under 13px'); }
+    if (document.documentElement.scrollWidth > innerWidth) out.push('the page is ' + document.documentElement.scrollWidth + ' wide'); if (s.offsetHeight > 48 || [...s.querySelectorAll('*')].some((e) => e.offsetWidth > 2 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible')) out.push('the strip is cut or too high'); return out; })()`;
   for (const width of [320, 375, 700, 768, 1024, 1200, 1440]) {
     const found = [];
-    for (const url of [...(deals && HOME.length ? [setting.switcher ? '/?deals=week' : '/'] : []), '/deals/', '/shop/', '/faq/']) {
-      const page = await t.visit(`${url}${url.includes('?') ? '&' : '?'}today=${plus(SOON, 1)}`, { width, settle: 400 });
-      for (const i of [0, 1, 2]) {
-        await page.eval(grow(i)); await t.sleep(150);
-        for (const look of [wide, LOOSE, under, cut, tiny]) found.push(...(await page.eval(look)).map((x) => `${url}, ${SIZES[i]}: ${x}`));
-      }
-      // real brands may be longer: one word of 15 letters in every place of the week, two long names in the strip
-      await page.eval("document.querySelectorAll('.dw__brands li').forEach((li) => { li.textContent = 'Supercalibrated'; }); document.querySelectorAll('.deal-strip__names').forEach((e) => { e.textContent = 'Sample Cultivation Company, Sample Evergreen Collective and 3 more'; })");
-      for (const i of [0, 1, 2]) {
-        await page.eval(grow(i)); await t.sleep(150);
-        // such a word is wider than a column up to about 1300px, and than its row at 320 with the largest text: there it may
-        // break, but not stick out
-        for (const look of [wide, LOOSE, cut]) found.push(...(await page.eval(look)).filter((x) => !/ breaks /.test(x) || (width < 1024 && !(width === 320 && i === 2))).map((x) => `${url}, long names, ${SIZES[i]}: ${x}`));
+    for (const url of ['/deals/', '/shop/', '/faq/']) {
+      const page = await t.visit(`${url}?today=${plus(SOON, 1)}`, { width, settle: 300 });
+      for (const long of [false, true]) {
+        if (long) await page.eval("document.querySelectorAll('.deal-strip__names').forEach((e) => { e.textContent = 'Sample Cultivation Company, Sample Evergreen Collective and 3 more'; })");
+        for (const i of [0, 1, 2]) { await page.eval(grow(i)); await t.sleep(120); found.push(...(await page.eval(look)).map((x) => `${url}, ${long ? 'long names, ' : ''}${SIZES[i]}: ${x}`)); }
       }
       await page.close();
     }
-    t.check(`at ${width} nothing is wider than the screen or its place, with normal and with larger text`, found, []);
+    t.check(`at ${width} the strip fits the screen, with normal and with larger text`, found, []);
   }
 }

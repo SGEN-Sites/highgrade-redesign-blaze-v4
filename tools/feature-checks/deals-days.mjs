@@ -1,9 +1,15 @@
-// deals-days.mjs - the week's deals one day at a time, above the home hero (feat-deals-days.mjs, deals-days.js).
+// deals-days.mjs - the week's deals one day at a time, above the home hero (feat-deals-days.mjs, deals-days.js), and the
+// preview control that shows this view and the whole week (deals.switcher in features.json). Both ship only when they are
+// needed. While the whole week is the view that was picked, nothing of them may be in the build, and the checks below run on
+// a copy of the site that shows both views, so this one still works for whoever turns it on again.
 // What a visitor should see is worked out here from src/content/weekly-deals.json and the switches in features.json, so this
 // file still holds when the real deals arrive, when a view is picked and when a part is switched off. The day is fixed with
 // ?today=. The seven seconds run twenty times as fast, except the first time.
 import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { daysView } from '../../src/theme/feat-deals-days.mjs';
+import { another } from './switches.mjs';
 
 export const title = 'deals-days';
 const json = (f) => JSON.parse(fs.readFileSync(new URL('../../src/content/' + f, import.meta.url), 'utf8'));
@@ -69,7 +75,13 @@ const FAST = "{ const st = window.setTimeout; window.setTimeout = (f, ms, ...a) 
 const BEAT = 350;
 
 export async function run(t) {
-  if (!t.on('deals')) { t.check('switched off: nothing of it on the home page', /data-deals-days|class="dd|deals-days\.(css|js)/.test(t.read('index.html')), false); return; }
+  if (!t.on('deals') || !(switcher || view !== 'week')) {
+    const files = ['css/feat-deals-days.css', 'js/deals-days.js'].filter((f) => fs.existsSync(path.join(t.dir, 'assets', f)));
+    t.check(`${t.on('deals') ? 'the whole week is the view that was picked' : 'switched off'}: nothing of this one is on the home page, and its files do not ship`, [/data-deals-days|class="dd|deals-days\.(css|js)/.test(t.read('index.html')), files], [false, []]);
+    if (t.on('deals')) await onACopy(t);
+    return;
+  }
+  if (switcher) await control(t);
   const remind = t.on('leadMagnets'); // the second button
   const open = async (path, o = {}) => {
     const p = await t.visit(path, { settle: 500, ...o });
@@ -100,8 +112,6 @@ export async function run(t) {
 
   // ---------- desktop ----------
   let p = await open(at(SOON));
-  // once the client has picked the whole week and the preview control is out, this view stays behind it
-  if (!switcher && view === 'week') { t.check('the whole week is the one on show', await p.eval('dd.seen(dd.root)'), false); await p.close(); return; }
   t.check("today's deal shows first, alone", await look(p), want(SOON, SOON));
   t.check('one h2 in the view, and the one h1 of the page is not in it', await p.eval("[dd.qq('h2').length, dd.qq('h1').length, document.querySelectorAll('h1').length]"), [1, 0, 1]);
   t.check('seven day buttons, each with its percentage', await p.eval("dd.qq('[role=tab]').map((b) => (/\\d+%/.exec(dd.text(b)) || [''])[0])"), days.map((d) => `${isSale(coming(d.weekday, SOON)) ? sale.percent : d.percent}%`));
@@ -329,4 +339,89 @@ export async function run(t) {
   // the page moves a little under the finger: no tap, no click
   await finger(200, 200, -40); await p.eval("scrollTo({ top: 0, behavior: 'instant' })"); await t.sleep(200); t.ok('a touch stops it', await still(p));
   await p.close();
+}
+
+// ---------- the same checks on a copy of the site that shows both views ----------
+async function onACopy(t) {
+  const site = await another(t, (json) => json('features.json', (f) => { f.deals.switcher = true; }));
+  try {
+    const said = await new Promise((res) => {
+      const run = spawn(process.execPath, ['tools/features-check.mjs', '--base', site.base, '--dir', 'dist', '--only', 'deals-days', ...site.flags], { cwd: site.root });
+      let out = '';
+      for (const s of [run.stdout, run.stderr]) s.on('data', (d) => { out += d; });
+      run.on('close', () => res(out));
+    });
+    for (const [, good, name, more] of said.matchAll(/^(ok  |FAIL) [\w-]+: (.*)\n((?: {4,}.*\n)*)/gm)) t.ok('with both views: ' + name, good === 'ok  ', more.trim());
+    t.ok('with both views: the checks ran to their end', /^features-check: \d{2,} checks, \d+ failed$/m.test(said), said.slice(-400));
+  } finally { site.end(); }
+}
+
+// ---------- the preview control: one of two views, by the address, the choice of this visit or the setting ----------
+const KEY = 'highgrade-blaze-v4-deals-view', other = view === 'week' ? 'days' : 'week';
+const shownView = `[...document.querySelectorAll('[data-deals] > [data-deals-view]')].filter((e) => e.getClientRects().length).map((e) => e.dataset.dealsView)`;
+// larger text, the way the accessibility panel sets it; without that panel the root size alone
+const SIZES = ['normal text', 'larger text', 'the largest text'];
+const grow = (i) => `(() => { const h = document.documentElement; if (${i}) h.setAttribute('data-a11y-text', '${i}'); else h.removeAttribute('data-a11y-text'); h.style.fontSize = ['', '112.5%', '125%'][${i}]; })()`;
+// the same tab on another address, without some of the scripts
+async function again(page, url, { block } = {}) {
+  await page.send('Network.enable');
+  await page.send('Network.setCacheDisabled', { cacheDisabled: true });
+  await page.send('Network.setBlockedURLs', { urls: block || [] });
+  await page.send('Page.navigate', { url });
+  await new Promise((r) => { setTimeout(r, 900); });
+}
+async function control(t) {
+  let p;
+  for (const [what, url, o, want] of [
+    ['the address', `/?deals=${other}`, {}, other],
+    ['the choice of this visit', '/', { session: { [KEY]: other } }, other],
+    ['the address before the choice of this visit', `/?deals=${view}`, { session: { [KEY]: other } }, view],
+    ['the setting when neither names a view', '/?deals=month', { session: { [KEY]: 'year' } }, view],
+  ]) {
+    p = await t.visit(url, o);
+    t.check(`the view follows ${what}`, await p.eval(shownView), [want]);
+    await p.close();
+  }
+  p = await t.visit(`/?deals=${other}`);
+  await again(p, t.base + '/');
+  t.check('a shared link keeps its view for the rest of the visit', await p.eval(shownView), [other]);
+  await again(p, t.base + '/', { block: ['*/dates.js', '*/deals-days.js'] });
+  await p.click(`[data-deals-to="${view}"]`);
+  t.check('the control works without the calendar script', await p.eval(shownView), [view]);
+  await p.close();
+
+  const LABEL = 'Two versions: pick one';
+  for (const width of [1440, 1024, 768, 375, 320]) {
+    const at = ` at ${width}`;
+    p = await t.visit(`/?today=${SOON}&deals=days#deals`, { width });
+    t.check('the control says what it is' + at, await p.eval("document.querySelector('[data-deals-switch]').innerText.split('\\n').map((s) => s.trim()).filter(Boolean)"), [LABEL, 'Day by day', 'Whole week']);
+    if (width === 1440) {
+      await p.send('Accessibility.enable');
+      const { root } = await p.send('DOM.getDocument'), { nodeId } = await p.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-deals-switch]' });
+      const { nodes } = await p.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+      t.check('and is called that for a screen reader', [nodes[0].role.value, nodes[0].name.value], ['group', LABEL]);
+    }
+    const state = `({ on: [...document.querySelectorAll('[data-deals-to]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent), view: ${shownView}, search: location.search, hash: location.hash, kept: sessionStorage.getItem('${KEY}'), same: window.__same === 1 })`;
+    await p.eval('window.__same = 1');
+    for (const [v, label] of [['week', 'Whole week'], ['days', 'Day by day']]) {
+      await p.eval(grow(0));
+      await p.click(`[data-deals-to="${v}"]`);
+      t.check(`"${label}" changes the view at once and goes into the address` + at, await p.eval(state), { on: [label], view: [v], search: `?today=${SOON}&deals=${v}`, hash: '#deals', kept: v, same: true });
+      for (const i of [0, 1, 2]) {
+        await p.eval(grow(i)); await t.sleep(150);
+        // free: a press anywhere on its buttons reaches them. clash: words of the view that lie under it. whole: its words
+        // stand on one line each and nothing of it is cut or off the screen
+        const box = await p.eval(`(() => {
+          const r = (e) => e.getBoundingClientRect(), ctl = document.querySelector('[data-deals-switch]'), c = r(ctl), shown = [...document.querySelectorAll('[data-deals] > [data-deals-view]')].find((e) => e.getClientRects().length), w = r(shown), to = [...document.querySelectorAll('[data-deals-to]')];
+          const lines = (e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size; };
+          const free = to.every((b) => [0.15, 0.5, 0.85].every((x) => [0.15, 0.5, 0.85].every((y) => b.contains(document.elementFromPoint(r(b).left + r(b).width * x, r(b).top + r(b).height * y)))));
+          const clash = [...shown.querySelectorAll('*')].filter((e) => !e.children.length && e.textContent.trim() && e.getClientRects().length && getComputedStyle(e).visibility === 'visible' && !e.closest('.sr-only')).filter((e) => { let up = e; while (getComputedStyle(up).display === 'inline') up = up.parentElement; const a = r(e), b = r(up); return a.left < c.right && a.right > c.left && b.top < c.bottom && b.bottom > c.top; }).map((e) => e.textContent);
+          return { left: Math.round(c.left - w.left), right: Math.round(w.right - c.right), top: Math.round(c.top - r(document.querySelector('[data-deals]')).top), free, clash, whole: [...ctl.children].every((e) => lines(e) === 1 && e.scrollWidth <= e.clientWidth + 1 && r(e).left >= c.left && r(e).right <= c.right) && c.left >= 0 && c.right <= innerWidth, tall: to.map((e) => Math.round(r(e).height)) };
+        })()`);
+        if (width < 768) t.ok(`above "${label}" it is as wide as the content, with 44px buttons that nothing covers${at}, ${SIZES[i]}`, box.left === 0 && box.right === 0 && box.free && box.whole && !box.clash.length && box.tall.every((h) => h >= 44), JSON.stringify(box));
+        else t.ok(`over "${label}" it stands at the top right, covers no word and is covered by nothing${at}, ${SIZES[i]}`, box.right === 0 && box.left > 180 && box.top < 30 && box.free && box.whole && !box.clash.length, JSON.stringify(box));
+      }
+    }
+    await p.close();
+  }
 }

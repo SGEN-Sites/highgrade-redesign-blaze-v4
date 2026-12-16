@@ -223,7 +223,7 @@ html[data-a11y-contrast] .band--paper, html[data-a11y-contrast="bw"] .m-panel {
 }
 /* red words on black, in the dark look only: the red above is made for white ground; this one is 10:1 on black */
 html[data-a11y-contrast="dark"] :is(.dd__big, .su-day__percent, .stat--ember .stat__num) { color: #ff9a9c; }
-html[data-a11y-contrast="dark"] .dw__day { --d-number: #ff9a9c; }
+html[data-a11y-contrast="dark"] .dw__day:not(.is-today, .is-sale) { --d-number: #ff9a9c; }
 /* edges: a hairline at 6:1 and more, what people press or type in at full strength. In the colour of the words of the
    same box, so it is right on black, on white and on platinum */
 html[data-a11y-contrast] body :not(.p-cal__n) { border-color: color-mix(in srgb, currentColor 64%, transparent) !important; } /* not the ring around today in the calendar: its words are white on a red or black mark, the ring lies around it on the page */

@@ -3,6 +3,8 @@
 // choices are there at the first paint of the next page, Reset takes them away, the button opens whole and on no word that
 // matters and then stands still, and at the largest text no page goes sideways and nothing loses words.
 // Two of the tools below are tried on a planted mistake first: a check that cannot see one proves nothing.
+import { FEATURES } from '../features-on.mjs';
+
 export const title = 'access';
 
 const KEY = 'highgrade-blaze-v4-accessibility';
@@ -406,11 +408,12 @@ export async function run(t) {
 
   // ---------- two corners of the other choices ----------
   if (t.on('deals')) { // red words keep their strength with higher contrast, on white and on the dark look's black
-    for (const [path, sel] of [['/?today=2026-12-16', '.dd__big'], ['/deals/?today=2026-12-16', '.dw__pct, .dw__pct span']]) {
+    const { view, switcher } = FEATURES.deals, week = '.dw__pct, .dw__pct span'; // the home page shows the view that was picked, or both
+    for (const [path, sel] of [...(switcher || view !== 'week' ? [['/?today=2026-12-16&deals=days', '.dd__big']] : []), ...(switcher || view === 'week' ? [['/?today=2026-12-16&deals=week', week]] : []), ['/deals/?today=2026-12-16', week]]) {
       p = await t.visit(path, { local: { [KEY]: '{"contrast":true}' } });
       await p.eval(TONES);
       const r = await p.eval(`[...document.querySelectorAll('${sel}')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => tones(e).text)`);
-      t.ok(`higher contrast, ${sel.split(',')[0]}: the percentages at 7:1 or more`, r.length > 0 && Math.min(...r) >= 7, r.join());
+      t.ok(`higher contrast, ${path.split('?')[0]} ${sel.split(',')[0]}: the percentages at 7:1 or more`, r.length > 0 && Math.min(...r) >= 7, r.join());
       await p.close();
     }
   }

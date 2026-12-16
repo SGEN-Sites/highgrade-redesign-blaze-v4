@@ -11,7 +11,9 @@ import * as events from './feat-events.mjs';
 import { linkAttrs, esc } from './util.mjs';
 
 export const on = (ctx, name) => !!(ctx.features && ctx.features[name] && ctx.features[name].on);
-const anyOn = (features, names) => names.some((n) => features && features[n] && features[n].on);
+// the week's deals one day at a time: on the page when it is the picked view, or while a preview shows both
+export const carousel = (features) => !!(features && features.deals && features.deals.on && (features.deals.switcher || features.deals.view !== 'week'));
+const anyOn = (features, names) => (typeof names === 'function' ? names(features) : names.some((n) => features && features[n] && features[n].on));
 const slot = (name, fn) => (ctx, ...rest) => (on(ctx, name) ? fn(ctx, ...rest) : '');
 // markup on a line of its own, after what stands before it; nothing at all when the slot is empty
 export const line = (s) => (s ? '\n' + s : '');
@@ -19,7 +21,7 @@ export const line = (s) => (s ? '\n' + s : '');
 // what ships only with which feature (shell.mjs links them, build.mjs copies them). Order matters in both lists
 const SHEETS = [
   ['feat-deals', ['deals', 'dealStrip']],
-  ['feat-deals-days', ['deals']],
+  ['feat-deals-days', carousel],
   ['feat-chrome', ['announcement', 'careers']],
   ['feat-signup', ['rewardsPopup', 'leadMagnets']],
   ['feat-rewards', ['rewards']],
@@ -30,7 +32,7 @@ const SHEETS = [
 const SCRIPTS = [
   ['dates.js', ['deals', 'dealStrip', 'events']],
   ['deals.js', ['deals', 'dealStrip']],
-  ['deals-days.js', ['deals']],
+  ['deals-days.js', carousel],
   ['chrome.js', ['announcement', 'ageWeek']],
   ['access.js', ['access']],
   ['signup.js', ['rewardsPopup', 'leadMagnets']],
